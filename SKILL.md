@@ -1,0 +1,298 @@
+---
+name: zed-dev-dag
+description: >-
+  Plan, schedule, audit, verify, and visualize complex multi-module software
+  projects using nested Russian-doll architectural rings, a two-level dependency
+  DAG (macro milestones plus internal module sub-DAGs) in docs/plan_dag.md,
+  wave-batched multi-agent execution, and a live interactive browser viewer.
+  Activate when designing a large software roadmap, decomposing work into
+  acyclic parallel waves, auditing structural and semantic dependencies,
+  tracking active/verifying/verified/done state across workers, or running the
+  live DAG visualizer.
+---
+
+# Nested Russian-Doll & Two-Level Development DAG Methodology
+
+Use this skill to organize any multi-component software engineering project so
+that work progresses inside-out in verifiable, parallel waves with zero cyclic
+dependencies, zero file-ownership collisions, strict semantic dependency
+ordering, and a live visual progress map.
+
+Live viewer repository: `https://github.com/zedlanguage/zed-dev-dag`
+
+---
+
+## 1. Architectural Methodology: Strictly Nested Russian Dolls
+
+Decompose the project into concentric rings (`R0, R1, R2, ...`, or project
+phases `P0, P1, ...`) where every outer ring strictly nests every inner ring:
+
+1. **Every inner ring is a complete, working system on its own.**
+   - `R0` builds, tests, and verifies cleanly before `R1` starts.
+   - `R1` delivers the smallest complete end-to-end vertical slice (input ->
+     validation -> core execution -> verified output) before `R2` adds
+     extensions and richer capabilities.
+2. **Outer rings extend inner rings — they never break or rewrite them.**
+   - All dependency edges flow strictly forward (`R_a -> R_b` with `a <= b`).
+   - Inner rings hold small, stable, high-fan-in primitives; higher-level
+     features, plugins, and operational tooling live in outer rings.
+3. **Never carry broken stubs forward.**
+   - Every item marked `Done:` must pass full build, lint, unit/integration
+     tests, coverage, and performance checks before downstream items depend on
+     its interface.
+
+---
+
+## 2. Two-Level Plan Specification (`docs/plan_dag.md`)
+
+Keep the entire project roadmap and live status in one authoritative Markdown
+file (typically `docs/plan_dag.md`) with up to three Markdown tables:
+
+### 2.1 Ring / Layer / Phase Band Titles (`## Rings`)
+
+Declare the ordered visual swimlane bands for the viewer (also accepts
+`## Layers` or `## Phases`):
+
+```markdown
+# Project Implementation Plan DAG
+
+Current wave: Wave 2 (R1 Core Service Pipeline)
+
+## Rings
+
+| Ring | Title |
+|---|---|
+| R0 | Foundation & Primitives |
+| R1 | Core End-to-End Pipeline |
+| R2 | Extensions & Operations |
+```
+
+If `## Rings` is omitted, the viewer automatically groups items by their ID
+prefix (for example `R0`, `P1`, `M2`, or `CORE`).
+
+### 2.2 Macro Milestone DAG (`## Items by level`)
+
+```markdown
+## Items by level
+
+| Level | Id | Title | Size | Hard | Needs | Files |
+|---|---|---|---|---|---|---|
+| 0 | R0-01 | Done: Repository layout, lint configuration, and CI checks | S | no | none | `config/build`, `.github/` |
+| 1 | R0-02 | Verified: Core data model and serialization codecs | M | no | R0-01 | `modules/model/` |
+| 1 | R0-03 | Verifying [auditor]: Durable journal and recovery replay | M | yes | R0-01 | `modules/journal/` |
+| 1 | R0-04 | Active [worker-a]: Schema and invariant validator | M | no | R0-01 | `modules/validator/` |
+| 2 | R1-01 | Core request execution and output pipeline | L | yes | R0-02, R0-03, R0-04 | `modules/engine/` |
+```
+
+Rules for `## Items by level`:
+- **`Level`** is the exact longest-path depth from a root (`0` when `Needs` is
+  `none`; otherwise `1 + max(level of each prerequisite)`).
+- **`Needs`** lists ONLY direct, irredundant prerequisites (the graph must be
+  its own **transitive reduction** — if `C` needs `B` and `B` needs `A`, do not
+  list `A` in `C`'s `Needs`).
+- **`Id`** carries the ring prefix (`R0-01`, `R1-02a`, `P2-01`) and must be
+  unique across the table.
+- **`Files`** declares the explicit directory/file ownership boundary for that
+  item so parallel workers never edit overlapping paths.
+- Escape literal pipe characters inside titles as `\|`.
+
+### 2.3 Live Status Title Prefixes
+
+Every row (macro and sub-DAG) encodes its live state at the start of `Title`:
+
+| Prefix | Meaning | Owner Pill |
+|---|---|---|
+| `Done:` | Verified, committed, and pushed to `main`. | None |
+| `Verified:` | Passed independent verification; queued for batched wave commit. | **None** (never leave an idle verifier pill) |
+| `Verifying [auditor]:` | Implementation complete; currently under active audit by `auditor`. | `@auditor` |
+| `Active [worker]:` | Currently being built or repaired by `worker`. | `@worker` |
+| `Blocked [reason]:` | Held on an explicit unresolved dependency or design question. | `@reason` |
+| `Waiting:` / `Deferred:` | Intentionally deferred (never auto-marked `Ready`). | Optional |
+| *(no prefix)* | Scheduled; automatically shown as **`Ready`** once all `Needs` are `Done:`. | `ready` when unblocked |
+
+Consistency invariants enforced by the plan reader and validator:
+- A `Done:` item may only depend on `Done:` prerequisites.
+- A `Verified:` item may only depend on `Done:` or `Verified:` prerequisites.
+- A `Done:` macro item must have all its module sub-nodes marked `Done:`.
+- A `Verified:` macro item must have all its module sub-nodes marked `Done:` or
+  `Verified:`.
+
+### 2.4 Nested Module Sub-DAGs (`## Module sub-DAGs`)
+
+Decompose macro items into their internal module dependency DAGs as soon as
+module structure is clear:
+
+```markdown
+## Module sub-DAGs
+
+| Parent | Id | Title | Needs | Files |
+|---|---|---|---|---|
+| R0-02 | types | Done: Core record structures and identifiers | none | `modules/model/types` |
+| R0-02 | checksum | Done: Record integrity checksums | none | `modules/model/checksum` |
+| R0-02 | codec | Verified: Framed encoding and decoding | types, checksum | `modules/model/codec` |
+```
+
+Rules for `## Module sub-DAGs`:
+- `Parent` must match an `Id` in `## Items by level`.
+- `(Parent, Id)` pairs must be unique.
+- `Needs` references sibling `Id`s within the **same** `Parent` (or `none`).
+- Each parent's sub-DAG must be strictly acyclic and transitively reduced.
+- Macro items without rows in `## Module sub-DAGs` remain valid and render as
+  compact cards until decomposed.
+- Keep sub-DAG modules aligned with actual source modules as implementation
+  evolves so the diagram reflects real architecture, not stale plans.
+
+---
+
+## 3. Mandatory Dependency Audit (Initial Plan & Every Live Edit)
+
+**Non-negotiable requirement:** Execute a complete **two-part structural and
+semantic dependency audit** at two mandatory points:
+
+1. **When the initial or finalized DAG is produced** — before scheduling or
+   launching any execution wave.
+2. **Whenever ANY subsequent live edit is made to `plan_dag.md`** — adding,
+   splitting, merging, reparenting, or modifying any macro item OR any module
+   sub-DAG row.
+
+Never skip this audit, and never assume that passing a build-level or
+package-level acyclic check proves the plan DAG is semantically complete.
+
+### 3.1 Structural Audit (Automated)
+
+Verify mechanically (via the viewer's `/api/state` `problems` array and any
+repository DAG checker) that **every** structural invariant holds with zero
+errors:
+
+- **Acyclicity:** zero cycles and zero self-loops in `## Items by level` and in
+  every parent's `## Module sub-DAGs` graph.
+- **Exact longest-path `Level`:** every macro row satisfies
+  `Level = 0` (when `Needs` is `none`) or `Level = 1 + max(Level(need))`.
+- **Strict transitive reduction:** zero redundant direct edges in either the
+  macro DAG or any module sub-DAG (if `C` needs `B` and `B` needs `A`, `C`
+  must not list `A`).
+- **Valid references and uniqueness:** unique ring IDs, unique macro IDs,
+  unique `(Parent, Id)` pairs, every sub-DAG `Parent` exists in
+  `## Items by level`, and every `Needs` target exists in its scope.
+- **Status consistency and clean badges:** `Done:` rows only depend on `Done:`
+  rows; `Verified:` rows only depend on `Done:` or `Verified:` rows; `Done:` /
+  `Verified:` parents contain no unfinished sub-nodes; and `Done:` / `Verified:`
+  rows carry **no** stale `[owner]` badge.
+
+### 3.2 Semantic & Soundness Audit (Line-by-Line Review of Every Node)
+
+Inspect **every single macro row and every single module sub-DAG row** one by
+one against the system's end-to-end semantics to guarantee no consumer bypasses
+an essential upstream prerequisite:
+
+- **Enforce semantic pipeline prerequisites, not just build-time edges:**
+  never justify omitting a dependency merely because two packages or modules
+  can build in parallel against shared data definitions. If the system forbids
+  running downstream stage `B` without verified output from upstream stage `A`,
+  `B` MUST depend on `A` (directly or transitively). Every execution or output
+  consumer MUST depend on its upstream validation and invariant-checking
+  producer, never on unvalidated raw inputs.
+- **Extension and refinement items MUST depend on their base capability:**
+  any item that extends, windows, patches, indexes, schedules, or queries an
+  underlying mechanism MUST depend on the base item implementing that
+  mechanism.
+- **Specialized features MUST depend on their shared engine or framework:**
+  domain-specific rules, plugins, adapters, or policies MUST depend on the core
+  engine they plug into; independent verifiers and proof/certificate producers
+  MUST declare the exact format and producer ordering they rely on.
+- **Boundary and capstone milestones MUST collect all ring prerequisites:**
+  ring-completion milestones, end-to-end integration suites, and operational
+  deployment/release milestones MUST transitively cover every subsystem
+  required to deliver that ring.
+- **Audit every `## Module sub-DAGs` row with the same rigor:** every internal
+  module MUST declare all intra-parent data, contract, invariant, and runtime
+  dependencies — for example an execution or output module depending on its
+  sibling validation module, and a public facade module depending on all
+  internal subsystems it wires together.
+
+After fixing any missing semantic edge, recompute strict transitive reduction
+and longest-path `Level` for all downstream rows, then re-run the automated
+structural audit (Section 3.1) until `problems` is empty.
+
+---
+
+## 4. Wave-Batched Multi-Agent Execution Discipline
+
+Run work in clean inside-out waves drawn strictly from **`Ready`** macro items
+after completing the Section 3 dependency audit:
+
+1. **Strict disjoint ownership:** Assign each parallel worker exclusive
+   directories/modules from the `Files` column. Keep `docs/plan_dag.md` owned
+   by one steward (or the coordinator) during a wave so parallel workers never
+   conflict on it.
+2. **Never build on unverified code:** Downstream items stay unstarted until
+   their prerequisites land as `Done:` on `main`.
+3. **Independent verification before landing:** Every completed item is audited
+   by a separate verifier (algorithmic soundness, edge cases, lint/format/doc,
+   tests, coverage, and scaling/performance checks) before transitioning to
+   `Verified:`.
+4. **Update `docs/plan_dag.md` on every transition:**
+   - Worker starts -> `Active [worker]:` (and mark root sub-nodes `Active`).
+   - Worker finishes -> `Verifying [auditor]:` (mark completed leaf sub-nodes
+     `Done:`, top integration sub-node `Verifying [auditor]:`).
+   - Auditor requests fixes -> flip back to `Active [worker]:` on the macro
+     item and affected sub-nodes.
+   - Auditor posts PASS -> flip to `Verified:` (no `@auditor` pill!).
+   - Wave lands cleanly on `main` -> flip all wave items and sub-nodes to
+     `Done:`, update `Current wave:`, and commit/push the whole wave together.
+
+---
+
+## 5. Running and Validating the Live Visualizer
+
+Requires Node.js >= 22.6 (native TypeScript type stripping, zero build step).
+
+### Start the live server
+
+```bash
+# Foreground
+node <skill-dir>/src/server.ts \
+  --plan /path/to/project/docs/plan_dag.md \
+  --repo /path/to/project \
+  --port 4317
+
+# Detached background daemon (persists across shell exits)
+setsid -f node <skill-dir>/src/server.ts \
+  --plan /path/to/project/docs/plan_dag.md \
+  --repo /path/to/project \
+  --port 4317 > /tmp/dag-viewer.log 2>&1
+```
+
+CLI options (all optional; env vars shown in parentheses):
+- `--plan <path>` (`DAG_PLAN`): Markdown plan file to watch and render.
+- `--repo <path>` (`DAG_REPO`): Optional git checkout for the live `HEAD / origin` badge.
+- `--port <num>` (`PORT`): Listen port (default `4317`).
+- `--host <addr>` (`HOST`): Bind address (default `127.0.0.1`).
+- `--title <text>` (`DAG_TITLE`): Header title override (defaults to the `# H1` heading of `plan_dag.md`).
+- `--cache <path>` (`DAG_CACHE`): Layout cache JSON file path (defaults to a per-plan file in the OS temp directory so target repos stay clean).
+
+### Validate live health and zero DAG problems
+
+After editing `docs/plan_dag.md` or starting the server, verify:
+
+```bash
+# Confirm HTTP 200 and zero validation problems (cycles, bad levels, redundant edges, bad statuses)
+curl -sf http://127.0.0.1:4317/api/state | node -e '
+  const s = JSON.parse(require("fs").readFileSync(0, "utf8"));
+  console.log({ title: s.title, ...s.summary, problems: s.problems });
+  if (s.problems.length > 0) process.exit(1);
+'
+```
+
+HTTP endpoints:
+- `GET /` — Interactive browser UI (auto-updates live over SSE when `plan_dag.md` changes).
+- `GET /api/state` — Full JSON state (`title`, `summary`, `nodes`, `problems`, `machine`).
+- `GET /api/layout?mode=compound|compact` — Layout worker freshness/status.
+- `POST /api/layout` — Compute or fetch cached compound/compact Sugiyama layout.
+- `GET /api/events` — Server-Sent Events stream (`fs.watch` + 2s mtime fallback + 25s heartbeat).
+
+### Run the viewer test suite
+
+```bash
+cd <skill-dir> && node --test src/*.test.ts
+```

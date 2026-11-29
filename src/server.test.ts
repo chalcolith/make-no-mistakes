@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import type { Box, Graph, Layout } from "./layout.ts";
+import { createAppServer, parseCliArgs } from "./server.ts";
+
+const root = join(import.meta.dirname, "..");
+
+describe("parseCliArgs", () => {
+  it("parses flags, env fallbacks, help, and rejects bad inputs", () => {
+    const help = parseCliArgs(["--help"], {});
+    assert.deepEqual(help, { help: true });
+
+    const fromFlags = parseCliArgs(
+      [
+        "--plan",
+        "examples/sample_plan_dag.md",
+        "--repo",
+        ".",
+        "--port",
+        "4400",
+        "--host",
+        "0.0.0.0",
+        "--title",
+        "Custom DAG",
+        "--cache",
+        "/tmp/custom-cache.json",
+      ],
+      {},
+    );
+    assert.ok(!("help" in fromFlags));
+    assert.equal(fromFlags.planPath, resolve("examples/sample_plan_dag.md"));
+    assert.equal(fromFlags.repoDir, resolve("."));
+    assert.equal(fromFlags.port, 4400);
+    assert.equal(fromFlags.host, "0.0.0.0");
+    assert.equal(fromFlags.title, "Custom DAG");
+    assert.equal(fromFlags.cachePath, resolve("/tmp/custom-cache.json"));
+
+    const fromEnv = parseCliArgs([], {
+      DAG_PLAN: "examples/sample_plan_dag.md",
+      PORT: "4500",
+      HOST: "127.0.0.1",
+      DAG_TITLE: "Env Title",
+    });
+    assert.ok(!("help" in fromEnv));
+    assert.equal(fromEnv.port, 4500);
+    assert.equal(fromEnv.title, "Env Title");
+
+    assert.throws(() => parseCliArgs(["--unknown"], {}), /unknown option/);
+    assert.throws(() => parseCliArgs(["--port"], {}), /missing value/);
+    assert.throws(() => parseCliArgs(["--port", "99999"], {}), /invalid port/);
+  });
+});
+
+describe("HTTP + SSE server integration", () => {
+  it("serves UI assets, /api/state, /api/layout (compound + compact), 404/405, and SSE live reload", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "zed-dev-dag-test-"));
+    const planCopy = join(dir, "plan_dag.md");
+    const cacheFile = join(dir, "cache.json");
+    const sampleMd = readFileSync(join(root, "examples/sample_plan_dag.md"), "utf8");
+    writeFileSync(planCopy, sampleMd, "utf8");
+
+    const app = await createAppServer({
+      planPath: planCopy,
+      repoDir: "",
+      port: 0,
+      host: "127.0.0.1",
+      title: "",
+      cachePath: cacheFile,
+    });
+
+    await new Promise<void>((resolveListen) => {
+      app.server.listen(0, "127.0.0.1", () => resolveListen());
+    });
+
+    try {
+      const addr = app.server.address() as AddressInfo;
+      const base = `http://127.0.0.1:${addr.port}`;
+
+      // Root HTML page with dynamic title.
+      const htmlRes = await fetch(`${base}/`);
+      assert.equal(htmlRes.status, 200);
+      const html = await htmlRes.text();
+      assert.ok(html.includes("<title>Atlas Embedded Storage Engine Plan DAG</title>"));
+
+      // CSS & stripped browser client JS.
+      const cssRes = await fetch(`${base}/style.css`);
+      assert.equal(cssRes.status, 200);
+      assert.ok((await cssRes.text()).includes(".ring-band"));
+
+      const jsRes = await fetch(`${base}/client.js`);
+      assert.equal(jsRes.status, 200);
+      const clientJs = await jsRes.text();
+      assert.ok(clientJs.includes("EventSource"));
+
+      // /api/state returns validated sample state with zero problems and no repo metadata.
+      const stateRes = await fetch(`${base}/api/state`);
+      assert.equal(stateRes.status, 200);
+      const state = (await stateRes.json()) as {
+        title: string;
+        problems: string[];
+        summary: { ringOrder: string[]; total: number; subdagParents: number; subnodeTotal: number };
+        nodes: {
+          id: string;
+          ring: string;
+          needs: string[];
+          subnodes: { id: string }[];
+          subedges: { from: string; to: string }[];
+        }[];
+        machine: { head: string | null };
+      };
+      assert.equal(state.title, "Atlas Embedded Storage Engine Plan DAG");
+      assert.deepEqual(state.problems, []);
+      assert.equal(state.summary.total, 9);
+      assert.equal(state.summary.subdagParents, 5);
+      assert.equal(state.summary.subnodeTotal, 16);
+      assert.equal(state.machine.head, null);
+
+      // POST /api/layout for compound and compact modes.
+      const buildGraph = (compound: boolean): Graph => ({
+        groupOrder: state.summary.ringOrder,
+        nodes: state.nodes.map((n): Box => {
+          const b: Box = { id: n.id, w: 320, h: 112, group: n.ring };
+          if (compound && n.subnodes.length > 0) {
+            b.w = 340;
+            b.headerH = 92;
+            b.subdag = {
+              nodes: n.subnodes.map((s) => ({ id: s.id, w: 136, h: 50 })),
+              edges: n.subedges.map((e): [string, string] => [e.from, e.to]),
+            };
+          }
+          return b;
+        }),
+        edges: state.nodes.flatMap((n) => n.needs.map((p): [string, string] => [p, n.id])),
+      });
+
+      for (const mode of ["compound", "compact"] as const) {
+        const graph = buildGraph(mode === "compound");
+        let fresh = false;
+        let layout: Layout | null = null;
+        const deadline = Date.now() + 10_000;
+        while (!fresh && Date.now() < deadline) {
+          const r = await fetch(`${base}/api/layout`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ mode, graph }),
+          });
+          assert.equal(r.status, 200);
+          const body = (await r.json()) as { fresh: boolean; layout: Layout | null; error?: string };
+          assert.equal(body.error, undefined);
+          fresh = body.fresh;
+          layout = body.layout;
+          if (!fresh) await new Promise((w) => setTimeout(w, 30));
+        }
+        assert.equal(fresh, true, `${mode} layout did not finish in time`);
+        assert.ok(layout);
+        assert.equal(Object.keys(layout.boxes).length, 9);
+        assert.equal(layout.bands?.length, 3);
+        if (mode === "compound") assert.equal(Object.keys(layout.sublayouts ?? {}).length, 5);
+
+        const statusRes = await fetch(`${base}/api/layout?mode=${mode}`);
+        assert.equal(statusRes.status, 200);
+        const st = (await statusRes.json()) as { fresh: boolean; failed: boolean };
+        assert.equal(st.fresh, true);
+        assert.equal(st.failed, false);
+      }
+
+      // 405 and 404 responses.
+      const methodRes = await fetch(`${base}/api/layout`, { method: "DELETE" });
+      assert.equal(methodRes.status, 405);
+      const notFoundRes = await fetch(`${base}/does-not-exist`);
+      assert.equal(notFoundRes.status, 404);
+
+      // Live SSE change event when plan_dag.md is modified.
+      const sseController = new AbortController();
+      const sseRes = await fetch(`${base}/api/events`, { signal: sseController.signal });
+      assert.equal(sseRes.status, 200);
+      const reader = sseRes.body!.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+
+      // Wait for initial retry header before editing file.
+      const firstChunk = await reader.read();
+      buf += decoder.decode(firstChunk.value, { stream: true });
+      assert.ok(buf.includes("retry:"));
+
+      writeFileSync(
+        planCopy,
+        sampleMd.replace("Wave 2 (R1 Core Storage & Query Engine)", "Wave 3 (R2 Replication & Tooling)"),
+        "utf8",
+      );
+
+      const changeDeadline = Date.now() + 4_000;
+      while (!buf.includes("data: change") && Date.now() < changeDeadline) {
+        const chunk = await Promise.race([
+          reader.read(),
+          new Promise<{ done: true; value: undefined }>((r) =>
+            setTimeout(() => r({ done: true, value: undefined }), 500),
+          ),
+        ]);
+        if (chunk.value) buf += decoder.decode(chunk.value, { stream: true });
+      }
+      sseController.abort();
+      assert.ok(buf.includes("data: change"), `expected SSE change event, got: ${buf}`);
+    } finally {
+      await app.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

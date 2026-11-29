@@ -1,0 +1,672 @@
+// Pure parser, validator, and summarizer for two-level plan_dag.md files
+// (macro DAG + optional ring/phase table + nested code-module sub-DAGs).
+
+export type NodeState =
+  | "unstarted"
+  | "active"
+  | "verifying"
+  | "verified"
+  | "done"
+  | "waiting"
+  | "blocked";
+
+export interface RingDef {
+  id: string;
+  name: string;
+}
+
+export interface PlanRow {
+  id: string;
+  level: number;
+  title: string;
+  size: string;
+  hard: boolean;
+  needs: string[];
+  files: string[];
+}
+
+export interface SubPlanRow {
+  parent: string;
+  id: string;
+  title: string;
+  needs: string[];
+  files: string[];
+}
+
+export interface ViewSubNode {
+  parent: string;
+  id: string;
+  title: string;
+  cleanTitle: string;
+  short: string;
+  owner: string;
+  files: string[];
+  needs: string[];
+  dependents: string[];
+  state: NodeState;
+  ready: boolean;
+}
+
+export interface SubEdge {
+  from: string;
+  to: string;
+}
+
+export interface ViewNode {
+  id: string;
+  level: number;
+  title: string;
+  cleanTitle: string;
+  short: string;
+  ring: string;
+  owner: string;
+  files: string[];
+  size: string;
+  hard: boolean;
+  needs: string[];
+  dependents: string[];
+  state: NodeState;
+  ready: boolean;
+  subnodes: ViewSubNode[];
+  subedges: SubEdge[];
+}
+
+export interface RingSummary {
+  id: string;
+  name: string;
+  total: number;
+  done: number;
+  verified: number;
+  verifying: number;
+  active: number;
+  ready: number;
+  blocked: number;
+}
+
+export interface GraphSummary {
+  total: number;
+  done: number;
+  verified: number;
+  verifying: number;
+  active: number;
+  ready: number;
+  waiting: number;
+  deferred: number;
+  blocked: number;
+  subdagParents: number;
+  subnodeTotal: number;
+  subnodeDone: number;
+  wave: string;
+  ringOrder: string[];
+  rings: RingSummary[];
+}
+
+export interface PlanGraphState {
+  title: string;
+  summary: GraphSummary;
+  nodes: ViewNode[];
+  problems: string[];
+}
+
+export function splitUnescapedPipes(line: string): string[] {
+  return line.split(/(?<!\\)\|/);
+}
+
+function parseNeedsCell(raw: string): string[] {
+  const trimmed = raw.trim();
+  if (trimmed === "" || trimmed === "none") return [];
+  return trimmed
+    .split(/,\s*/)
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+}
+
+function parseFilesCell(raw: string): string[] {
+  const trimmed = raw.trim();
+  if (trimmed === "") return [];
+  return trimmed
+    .split(",")
+    .map((s) => s.trim().replaceAll("`", ""))
+    .filter((s) => s !== "");
+}
+
+export function parseTitle(markdown: string): string {
+  const m = /^#\s+(.+)$/m.exec(markdown);
+  return m ? m[1].trim() : "Project Plan DAG";
+}
+
+export function parseWaveHint(markdown: string): string {
+  const m = /^Current wave:\s*(.+)$/m.exec(markdown);
+  return m ? m[1].trim() : "";
+}
+
+export function parseTitleStatus(title: string): {
+  state: NodeState | null;
+  owner: string;
+  clean: string;
+} {
+  const m =
+    /^(Done|Verified|Verifying|Active|Blocked|Waiting|Deferred)(?:\s*\[([^\]]+)\])?:\s*(.*)$/.exec(
+      title.trim(),
+    );
+  if (m) {
+    const kind = m[1];
+    const owner = (m[2] ?? "").trim();
+    const clean = m[3].trim();
+    if (kind === "Done") return { state: "done", owner: "", clean };
+    if (kind === "Verified") return { state: "verified", owner: "", clean };
+    if (kind === "Verifying") return { state: "verifying", owner, clean };
+    if (kind === "Active") return { state: "active", owner, clean };
+    if (kind === "Blocked") return { state: "blocked", owner, clean };
+    return { state: "waiting", owner, clean };
+  }
+  if (/^Done\b/.test(title.trim())) {
+    return {
+      state: "done",
+      owner: "",
+      clean: title.trim().replace(/^Done(?:\s*\([^)]*\))?:?\s*/, "").trim(),
+    };
+  }
+  return { state: null, owner: "", clean: title.trim() };
+}
+
+export function shortLabel(title: string): string {
+  const text = parseTitleStatus(title).clean.replaceAll("`", "");
+  const head = text.split(/[:;(]| - /)[0].trim();
+  const clause = head.includes(" ") ? head : text;
+  if (clause.length <= 42) return clause;
+  let out = "";
+  for (const word of clause.split(" ")) {
+    if ((out + " " + word).length > 40) break;
+    out = out === "" ? word : out + " " + word;
+  }
+  return (out === "" ? clause.slice(0, 40) : out) + "…";
+}
+
+// Parses an optional `## Rings` (or `## Layers` / `## Phases`) Markdown table:
+// `| Ring | Title |` (also accepts `Layer` or `Phase` as the first header cell).
+export function parseRings(markdown: string): RingDef[] {
+  const lines = markdown.split("\n");
+  const start = lines.findIndex((l) => /^##\s+(Rings|Layers|Phases)\b/i.test(l));
+  if (start < 0) return [];
+  const rings: RingDef[] = [];
+  for (let i = start + 1; i < lines.length && !lines[i].startsWith("## "); i++) {
+    const line = lines[i];
+    if (!line.startsWith("|")) continue;
+    const p = splitUnescapedPipes(line);
+    if (p.length < 4) continue;
+    const id = p[1].trim();
+    const name = p.slice(2, p.length - 1).join("|").trim().replaceAll("\\|", "|");
+    if (
+      id === "" ||
+      /^-+$/.test(id) ||
+      /^(ring|layer|phase|id)$/i.test(id)
+    ) {
+      continue;
+    }
+    rings.push({ id, name: name || id });
+  }
+  return rings;
+}
+
+export function parsePlan(markdown: string): PlanRow[] {
+  const lines = markdown.split("\n");
+  const start = lines.findIndex((l) => l.startsWith("## Items by level"));
+  if (start < 0) return [];
+  const rows: PlanRow[] = [];
+  for (let i = start + 1; i < lines.length && !lines[i].startsWith("## "); i++) {
+    const line = lines[i];
+    if (!line.startsWith("|")) continue;
+    const p = splitUnescapedPipes(line);
+    const n = p.length;
+    if (n < 9) continue;
+    const level = Number(p[1].trim());
+    if (!Number.isInteger(level) || p[1].trim() === "") continue;
+    rows.push({
+      id: p[2].trim(),
+      level,
+      title: p.slice(3, n - 5).join("|").trim().replaceAll("\\|", "|"),
+      size: p[n - 5].trim(),
+      hard: p[n - 4].trim().toLowerCase() === "yes",
+      needs: parseNeedsCell(p[n - 3]),
+      files: parseFilesCell(p[n - 2]),
+    });
+  }
+  return rows;
+}
+
+export function parseSubPlan(markdown: string): SubPlanRow[] {
+  const lines = markdown.split("\n");
+  const start = lines.findIndex((l) => l.startsWith("## Module sub-DAGs"));
+  if (start < 0) return [];
+  const rows: SubPlanRow[] = [];
+  for (let i = start + 1; i < lines.length && !lines[i].startsWith("## "); i++) {
+    const line = lines[i];
+    if (!line.startsWith("|")) continue;
+    const p = splitUnescapedPipes(line);
+    const n = p.length;
+    if (n < 7) continue;
+    const parent = p[1].trim();
+    const id = p[2].trim();
+    if (parent === "" || id === "" || parent === "Parent" || /^-+$/.test(parent)) continue;
+    rows.push({
+      parent,
+      id,
+      title: p.slice(3, n - 3).join("|").trim().replaceAll("\\|", "|"),
+      needs: parseNeedsCell(p[n - 3]),
+      files: parseFilesCell(p[n - 2]),
+    });
+  }
+  return rows;
+}
+
+// Resolves a macro node's ring/phase ID. Checks declared `## Rings` prefixes
+// longest-first so e.g. `R10-01` matches `R10` rather than `R1`, then falls
+// back to generic ID prefixes such as `R0`, `P1`, `M2`, or `CORE`.
+export function ringOf(id: string, declaredRings: readonly RingDef[] = []): string {
+  if (declaredRings.length > 0) {
+    const sorted = [...declaredRings].sort((a, b) => b.id.length - a.id.length);
+    for (const r of sorted) {
+      if (
+        id === r.id ||
+        id.startsWith(`${r.id}-`) ||
+        id.startsWith(`${r.id}.`) ||
+        id.startsWith(`${r.id}:`) ||
+        id.startsWith(`${r.id}_`)
+      ) {
+        return r.id;
+      }
+    }
+  }
+  const alphaNum = /^([A-Za-z]+\d+)\b/.exec(id);
+  if (alphaNum) return alphaNum[1];
+  const alphaSep = /^([A-Za-z]+)[-_.:]/.exec(id);
+  if (alphaSep) return alphaSep[1];
+  return "";
+}
+
+function compareNaturalRing(a: string, b: string): number {
+  const ma = /^([A-Za-z]+)(\d+)$/.exec(a);
+  const mb = /^([A-Za-z]+)(\d+)$/.exec(b);
+  if (ma && mb && ma[1] === mb[1]) return Number(ma[2]) - Number(mb[2]);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+// Detects cycles and redundant transitive edges (transitive reduction check).
+export function shapeProblems(nodes: { id: string; needs: string[] }[]): string[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const ancestors = new Map<string, Set<string>>();
+  const onStack = new Set<string>();
+  const pending: { id: string; next: number }[] = [];
+  const problems: string[] = [];
+
+  for (const root of nodes) {
+    if (ancestors.has(root.id)) continue;
+    pending.push({ id: root.id, next: 0 });
+    onStack.add(root.id);
+    while (pending.length > 0) {
+      const top = pending[pending.length - 1];
+      const needs = (byId.get(top.id)?.needs ?? []).filter((n) => byId.has(n));
+      if (top.next < needs.length) {
+        const need = needs[top.next++];
+        if (onStack.has(need)) {
+          const from = pending.findIndex((p) => p.id === need);
+          problems.push(
+            `CYCLE OF NEEDS: ${pending.slice(from).map((p) => p.id).join(" -> ")} -> ${need}`,
+          );
+        } else if (!ancestors.has(need)) {
+          pending.push({ id: need, next: 0 });
+          onStack.add(need);
+        }
+        continue;
+      }
+      const all = new Set<string>();
+      for (const need of needs) {
+        all.add(need);
+        for (const a of ancestors.get(need) ?? []) all.add(a);
+      }
+      ancestors.set(top.id, all);
+      onStack.delete(top.id);
+      pending.pop();
+    }
+  }
+
+  for (const n of nodes) {
+    const needs = n.needs.filter((x) => byId.has(x));
+    for (const x of needs) {
+      const via = needs.find((y) => y !== x && ancestors.get(y)?.has(x));
+      if (via !== undefined) {
+        problems.push(
+          `REDUNDANT NEED: ${n.id} needs ${x}, already implied through ${via}; remove the edge`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+export function buildPlanState(markdown: string, titleOverride = ""): PlanGraphState {
+  const title = titleOverride.trim() || parseTitle(markdown);
+  const waveHint = parseWaveHint(markdown);
+  const declaredRings = parseRings(markdown);
+  const planRows = parsePlan(markdown);
+  const subRows = parseSubPlan(markdown);
+  const problems: string[] = [];
+
+  const ringNameById = new Map<string, string>();
+  const declaredOrder: string[] = [];
+  for (const r of declaredRings) {
+    if (ringNameById.has(r.id)) {
+      problems.push(`DUPLICATE RING: ${r.id}`);
+      continue;
+    }
+    ringNameById.set(r.id, r.name);
+    declaredOrder.push(r.id);
+  }
+
+  const uniqueRows: PlanRow[] = [];
+  const rowById = new Map<string, PlanRow>();
+  for (const r of planRows) {
+    if (rowById.has(r.id)) {
+      problems.push(`DUPLICATE ID: ${r.id}`);
+      continue;
+    }
+    rowById.set(r.id, r);
+    uniqueRows.push(r);
+  }
+
+  const dependentsMap = new Map<string, string[]>();
+  const statusById = new Map<string, NodeState>();
+  const metaById = new Map<string, ReturnType<typeof parseTitleStatus>>();
+
+  for (const r of uniqueRows) {
+    const meta = parseTitleStatus(r.title);
+    metaById.set(r.id, meta);
+    statusById.set(r.id, meta.state ?? "unstarted");
+  }
+
+  for (const r of uniqueRows) {
+    for (const need of r.needs) {
+      if (need === r.id) {
+        problems.push(`SELF NEED: ${r.id} -> ${r.id}`);
+        continue;
+      }
+      if (!rowById.has(need)) {
+        problems.push(`UNKNOWN NEED: ${r.id} needs unknown id ${need}`);
+        continue;
+      }
+      let deps = dependentsMap.get(need);
+      if (!deps) dependentsMap.set(need, (deps = []));
+      deps.push(r.id);
+    }
+  }
+
+  const validNeedsOf = (r: PlanRow) => r.needs.filter((n) => n !== r.id && rowById.has(n));
+  const macroShape = shapeProblems(uniqueRows.map((r) => ({ id: r.id, needs: validNeedsOf(r) })));
+  problems.push(...macroShape);
+
+  // Check exact longest-path level monotonicity and Done/Verified consistency.
+  const hasMacroCycle = macroShape.some((p) => p.startsWith("CYCLE OF NEEDS:"));
+  if (!hasMacroCycle) {
+    for (const r of uniqueRows) {
+      const valid = validNeedsOf(r);
+      const expectedLevel =
+        valid.length === 0 ? 0 : Math.max(...valid.map((n) => rowById.get(n)!.level + 1));
+      if (r.level !== expectedLevel) {
+        problems.push(
+          `LEVEL MISMATCH: ${r.id} has level ${r.level}, expected ${expectedLevel} from its needs`,
+        );
+      }
+      const st = statusById.get(r.id)!;
+      if (st === "done") {
+        for (const need of valid) {
+          if (statusById.get(need) !== "done") {
+            problems.push(`DONE BEFORE NEED: ${r.id} is Done but ${need} is not Done`);
+          }
+        }
+      } else if (st === "verified") {
+        for (const need of valid) {
+          const ns = statusById.get(need);
+          if (ns !== "done" && ns !== "verified") {
+            problems.push(`VERIFIED BEFORE NEED: ${r.id} is Verified but ${need} is ${ns}`);
+          }
+        }
+      }
+    }
+  }
+
+  const nodes: ViewNode[] = uniqueRows.map((r) => {
+    const meta = metaById.get(r.id)!;
+    const state = statusById.get(r.id)!;
+    const validNeeds = validNeedsOf(r);
+    return {
+      id: r.id,
+      level: r.level,
+      title: r.title,
+      cleanTitle: meta.clean,
+      short: shortLabel(r.title),
+      ring: ringOf(r.id, declaredRings),
+      owner: meta.owner,
+      files: r.files,
+      size: r.size,
+      hard: r.hard,
+      needs: validNeeds,
+      dependents: dependentsMap.get(r.id) ?? [],
+      state,
+      ready: state === "unstarted" && validNeeds.every((n) => statusById.get(n) === "done"),
+      subnodes: [],
+      subedges: [],
+    };
+  });
+
+  // Validate and attach intra-parent code-module sub-DAGs.
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const subByParent = new Map<string, SubPlanRow[]>();
+  const seenSub = new Set<string>();
+  for (const sub of subRows) {
+    if (!nodeMap.has(sub.parent)) {
+      problems.push(
+        `SUBDAG UNKNOWN PARENT: ${sub.parent}/${sub.id} references unknown parent ${sub.parent}`,
+      );
+      continue;
+    }
+    const key = `${sub.parent}\0${sub.id}`;
+    if (seenSub.has(key)) {
+      problems.push(`SUBDAG DUPLICATE ID: ${sub.parent}/${sub.id}`);
+      continue;
+    }
+    seenSub.add(key);
+    let list = subByParent.get(sub.parent);
+    if (!list) subByParent.set(sub.parent, (list = []));
+    list.push(sub);
+  }
+
+  for (const [parentId, list] of subByParent) {
+    const parentNode = nodeMap.get(parentId)!;
+    const subIds = new Set(list.map((s) => s.id));
+    const subState = new Map<string, NodeState>();
+    const subMeta = new Map<string, ReturnType<typeof parseTitleStatus>>();
+    const subDependents = new Map<string, string[]>();
+    const subedges: SubEdge[] = [];
+
+    for (const s of list) {
+      const meta = parseTitleStatus(s.title);
+      subMeta.set(s.id, meta);
+      subState.set(s.id, meta.state ?? "unstarted");
+    }
+    for (const s of list) {
+      for (const need of s.needs) {
+        if (need === s.id) {
+          problems.push(`SUBDAG CYCLE (${parentId}): ${s.id} -> ${s.id}`);
+          continue;
+        }
+        if (!subIds.has(need)) {
+          problems.push(
+            `SUBDAG UNKNOWN NEED (${parentId}): ${s.id} needs unknown sub-node ${need}`,
+          );
+          continue;
+        }
+        let deps = subDependents.get(need);
+        if (!deps) subDependents.set(need, (deps = []));
+        deps.push(s.id);
+        subedges.push({ from: need, to: s.id });
+      }
+    }
+    const localShape = shapeProblems(
+      list.map((s) => ({
+        id: s.id,
+        needs: s.needs.filter((need) => need !== s.id && subIds.has(need)),
+      })),
+    );
+    for (const p of localShape) problems.push(`SUBDAG (${parentId}) ${p}`);
+
+    parentNode.subnodes = list.map((s): ViewSubNode => {
+      const meta = subMeta.get(s.id)!;
+      const st = subState.get(s.id)!;
+      const validNeeds = s.needs.filter((need) => need !== s.id && subIds.has(need));
+      if (st === "done") {
+        for (const need of validNeeds) {
+          if (subState.get(need) !== "done") {
+            problems.push(
+              `SUBDAG DONE BEFORE NEED (${parentId}): ${s.id} is Done but ${need} is not Done`,
+            );
+          }
+        }
+      } else if (st === "verified") {
+        for (const need of validNeeds) {
+          const ns = subState.get(need);
+          if (ns !== "done" && ns !== "verified") {
+            problems.push(
+              `SUBDAG VERIFIED BEFORE NEED (${parentId}): ${s.id} is Verified but ${need} is ${ns}`,
+            );
+          }
+        }
+      }
+      if (parentNode.state === "done" && st !== "done") {
+        problems.push(
+          `SUBDAG INCOMPLETE IN DONE PARENT (${parentId}): ${s.id} is ${st} while parent ${parentId} is Done`,
+        );
+      }
+      if (parentNode.state === "verified" && st !== "done" && st !== "verified") {
+        problems.push(
+          `SUBDAG INCOMPLETE IN VERIFIED PARENT (${parentId}): ${s.id} is ${st} while parent ${parentId} is Verified`,
+        );
+      }
+      return {
+        parent: parentId,
+        id: s.id,
+        title: s.title,
+        cleanTitle: meta.clean,
+        short: shortLabel(s.title),
+        owner: meta.owner,
+        files: s.files,
+        needs: validNeeds,
+        dependents: subDependents.get(s.id) ?? [],
+        state: st,
+        ready: st === "unstarted" && validNeeds.every((need) => subState.get(need) === "done"),
+      };
+    });
+    parentNode.subedges = subedges;
+  }
+
+  const summary = summarizeGraph(nodes, ringNameById, declaredOrder, waveHint);
+  return { title, summary, nodes, problems: [...new Set(problems)] };
+}
+
+export function summarizeGraph(
+  nodes: ViewNode[],
+  ringNames: Map<string, string> = new Map(),
+  declaredOrder: readonly string[] = [],
+  waveHint = "",
+): GraphSummary {
+  let done = 0,
+    verified = 0,
+    verifying = 0,
+    active = 0,
+    ready = 0,
+    waiting = 0,
+    deferred = 0,
+    blocked = 0;
+  let subdagParents = 0,
+    subnodeTotal = 0,
+    subnodeDone = 0;
+  const ringMap = new Map<string, RingSummary>();
+
+  for (const n of nodes) {
+    if (n.subnodes.length > 0) {
+      subdagParents++;
+      subnodeTotal += n.subnodes.length;
+      for (const sn of n.subnodes) if (sn.state === "done") subnodeDone++;
+    }
+    if (n.state === "done") done++;
+    else if (n.state === "verified") verified++;
+    else if (n.state === "verifying") verifying++;
+    else if (n.state === "active") active++;
+    else if (n.state === "blocked") blocked++;
+    else if (n.state === "waiting") deferred++;
+    else if (n.ready) ready++;
+    else waiting++;
+
+    if (n.ring) {
+      let r = ringMap.get(n.ring);
+      if (!r) {
+        r = {
+          id: n.ring,
+          name: ringNames.get(n.ring) ?? n.ring,
+          total: 0,
+          done: 0,
+          verified: 0,
+          verifying: 0,
+          active: 0,
+          ready: 0,
+          blocked: 0,
+        };
+        ringMap.set(n.ring, r);
+      }
+      r.total++;
+      if (n.state === "done") r.done++;
+      else if (n.state === "verified") r.verified++;
+      else if (n.state === "verifying") r.verifying++;
+      else if (n.state === "active") r.active++;
+      else if (n.state === "blocked") r.blocked++;
+      else if (n.ready) r.ready++;
+    }
+  }
+
+  const declaredRank = new Map(declaredOrder.map((id, i) => [id, i]));
+  const rings = [...ringMap.values()].sort((a, b) => {
+    const ra = declaredRank.get(a.id);
+    const rb = declaredRank.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return compareNaturalRing(a.id, b.id);
+  });
+  const ringOrder = rings.map((r) => r.id);
+
+  let wave = waveHint;
+  if (!wave) {
+    const liveRing = rings.find(
+      (r) => r.active > 0 || r.verifying > 0 || r.verified > 0 || r.ready > 0,
+    );
+    wave = liveRing ? `${liveRing.id} · ${liveRing.name}` : "";
+  }
+
+  return {
+    total: nodes.length,
+    done,
+    verified,
+    verifying,
+    active,
+    ready,
+    waiting,
+    deferred,
+    blocked,
+    subdagParents,
+    subnodeTotal,
+    subnodeDone,
+    wave,
+    ringOrder,
+    rings,
+  };
+}

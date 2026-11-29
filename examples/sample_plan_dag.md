@@ -1,0 +1,49 @@
+# Atlas Embedded Storage Engine Plan DAG
+
+Authoritative two-level development plan organized into strictly nested
+Russian-doll rings (`R0`–`R2`), viewed live by `zed-dev-dag`.
+
+Current wave: Wave 2 (R1 Core Storage & Query Engine)
+
+## Rings
+
+| Ring | Title |
+|---|---|
+| R0 | Foundation & Framing |
+| R1 | Core Embedded Engine |
+| R2 | Replication & Tooling |
+
+## Items by level
+
+| Level | Id | Title | Size | Hard | Needs | Files |
+|---|---|---|---|---|---|---|
+| 0 | R0-01 | Done: Workspace layout, lint configuration, and CI checks | S | no | none | `Cargo.toml`, `.github/` |
+| 1 | R0-02 | Done: Binary framing, CRC32C checksums, and varint codecs | M | no | R0-01 | `crates/atlas-codec/` |
+| 1 | R0-03 | Done: Append-only write-ahead log and crash recovery replay | M | yes | R0-01 | `crates/atlas-wal/` |
+| 2 | R1-01 | Verified: Lock-free memtable and sorted-string table (SST) builder | L | yes | R0-02, R0-03 | `crates/atlas-sstable/` |
+| 2 | R1-02 | Verifying [auditor]: Leveled compaction scheduler and manifest store | L | yes | R0-02, R0-03 | `crates/atlas-compact/` |
+| 2 | R1-03 | Active [worker-query]: Point-lookup, range-scan, and snapshot iterator API | M | no | R0-02 | `crates/atlas-query/` |
+| 3 | R1-04 | End-to-end embedded engine CLI and crash-recovery differential suite | M | no | R1-01, R1-02, R1-03 | `crates/atlas-cli/` |
+| 4 | R2-01 | Raft consensus replication log and leader election | L | yes | R1-04 | `crates/atlas-raft/` |
+| 4 | R2-02 | Prometheus metrics exporter and live inspection CLI | S | no | R1-04 | `crates/atlas-ops/` |
+
+## Module sub-DAGs
+
+| Parent | Id | Title | Needs | Files |
+|---|---|---|---|---|
+| R0-02 | varint | Done: Unsigned and zigzag LEB128 varint encoders | none | `crates/atlas-codec/src/varint.rs` |
+| R0-02 | crc | Done: Hardware-accelerated CRC32C frame checksums | none | `crates/atlas-codec/src/crc.rs` |
+| R0-02 | frame | Done: Length-prefixed binary record framing | varint, crc | `crates/atlas-codec/src/frame.rs` |
+| R0-03 | segment | Done: Fixed-size append-only WAL segment writer | none | `crates/atlas-wal/src/segment.rs` |
+| R0-03 | index | Done: Sparse LSN-to-offset block index | segment | `crates/atlas-wal/src/index.rs` |
+| R0-03 | recover | Done: Torn-write detection and deterministic replay | index | `crates/atlas-wal/src/recover.rs` |
+| R1-01 | memtable | Done: Arena-backed ordered skip-list memtable | none | `crates/atlas-sstable/src/memtable.rs` |
+| R1-01 | bloom | Done: Partitioned ribbon filter block builder | none | `crates/atlas-sstable/src/bloom.rs` |
+| R1-01 | writer | Done: Prefix-compressed SSTable block writer | memtable, bloom | `crates/atlas-sstable/src/writer.rs` |
+| R1-01 | reader | Verified: Binary-search SSTable reader and cache | writer | `crates/atlas-sstable/src/reader.rs` |
+| R1-02 | manifest | Done: Versioned LSM level manifest log | none | `crates/atlas-compact/src/manifest.rs` |
+| R1-02 | picker | Done: Size-tiered and leveled overlap score picker | manifest | `crates/atlas-compact/src/picker.rs` |
+| R1-02 | merge | Verifying [auditor]: K-way streaming merge-compaction runner | picker | `crates/atlas-compact/src/merge.rs` |
+| R1-03 | snapshot | Done: MVCC sequence-number snapshot pin registry | none | `crates/atlas-query/src/snapshot.rs` |
+| R1-03 | merge-iter | Active [worker-query]: Heap-backed multi-source range iterator | snapshot | `crates/atlas-query/src/merge_iter.rs` |
+| R1-03 | api | Public get, scan, and batch-write engine facade | merge-iter | `crates/atlas-query/src/lib.rs` |

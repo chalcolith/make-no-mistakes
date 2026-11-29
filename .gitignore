@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build, cache, and runtime logs
+build/
+dist/
+*.log
+.dag-cache/
+dagview-layouts.json
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
