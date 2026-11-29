@@ -1,4 +1,4 @@
-// Compound sub-DAG layout and Russian-doll / ring band separation.
+// Compound sub-DAG layout and architectural layer band separation.
 // Guarantees zero sub-node overlaps, zero viewport clipping, edge-lane routing
 // around intermediate layers, and strictly disjoint ring/phase bands.
 

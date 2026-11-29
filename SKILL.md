@@ -2,7 +2,7 @@
 name: zed-dev-dag
 description: >-
   Plan, schedule, audit, verify, and visualize complex multi-module software
-  projects using nested Russian-doll architectural rings, a two-level dependency
+  projects using nested architectural layers, a two-level dependency
   DAG (macro milestones plus internal module sub-DAGs) in docs/plan_dag.md,
   wave-batched multi-agent execution, and a live interactive browser viewer.
   Activate when designing a large software roadmap, decomposing work into
@@ -11,7 +11,7 @@ description: >-
   live DAG visualizer.
 ---
 
-# Nested Russian-Doll & Two-Level Development DAG Methodology
+# Nested Architectural Layers & Two-Level Development DAG Methodology
 
 Use this skill to organize any multi-component software engineering project so
 that work progresses inside-out in verifiable, parallel waves with zero cyclic
@@ -22,7 +22,7 @@ Live viewer repository: `https://github.com/zedlanguage/zed-dev-dag`
 
 ---
 
-## 1. Architectural Methodology: Strictly Nested Russian Dolls
+## 1. Architectural Methodology: Strictly Nested Architectural Layers
 
 Decompose the project into concentric rings (`R0, R1, R2, ...`, or project
 phases `P0, P1, ...`) where every outer ring strictly nests every inner ring:

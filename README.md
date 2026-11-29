@@ -6,14 +6,14 @@ Hierarchical task-structuring methodology, LLM agent skill, and live browser vis
 
 This tool and methodology were created as the live engineering progress tracker for the development of the [Zed programming language](https://github.com/zedlanguage/zed), and are packaged here (`https://github.com/zedlanguage/zed-dev-dag`) as a standalone, project-agnostic viewer and reusable LLM skill.
 
-<a href="assets/zed-dev-dag.png"><img src="assets/zed-dev-dag.png" width="100%" alt="Zed live nested Russian-doll development DAG viewer" /></a>
+<a href="assets/zed-dev-dag.png"><img src="assets/zed-dev-dag.png" width="100%" alt="Zed live nested architectural layers development DAG viewer" /></a>
 
 ---
 
 ## Core Capabilities
 
 - **Deep Hierarchical Task Structuring:**
-  - **Concentric Russian-Doll Rings (`## Rings`):** Partition a large project into strictly nested rings (`R0`–`R9`, `P0`–`P4`, or any custom phase scheme) where every inner ring forms a complete, verified working system that outer rings extend without breaking.
+  - **Nested Architectural Layers (`## Rings` / `## Layers`):** Partition a large project into strictly nested architectural layers (`R0`–`R9`, `P0`–`P4`, or any custom layer scheme) where every inner layer forms a complete, verified working system that outer layers extend without breaking.
   - **Audited Macro Milestone DAG (`## Items by level`):** Express milestones as a strictly acyclic, transitively reduced dependency graph with exact longest-path levels and disjoint file-ownership boundaries so parallel workers never collide.
   - **Nested Module Sub-DAGs (`## Module sub-DAGs`):** Decompose each macro milestone into its internal source-module dependency graph inside its parent box, evolving alongside the implementation to reflect real code architecture rather than static upfront guesses (switchable on the fly via `Sub-DAGs: On / Compact`).
 - **Real-Time Oversight as Implementation Unfolds:**
@@ -105,7 +105,7 @@ Current wave: Wave 2 (R1 Core Engine)
 
 This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: zed-dev-dag`).
 
-To install it for a workspace or global agent skill directory, clone or symlink this repository into your skills folder (for example `.agents/skills/zed-dev-dag/` or `~/.config/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete Russian-doll design methodology, `plan_dag.md` schema, mandatory structural and semantic dependency audit checklist, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
+To install it for a workspace or global agent skill directory, clone or symlink this repository into your skills folder (for example `.agents/skills/zed-dev-dag/` or `~/.config/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete nested architectural layers methodology, `plan_dag.md` schema, mandatory structural and semantic dependency audit checklist, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
 
 ---
 

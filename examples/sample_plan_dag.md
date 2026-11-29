@@ -1,7 +1,7 @@
 # Atlas Embedded Storage Engine Plan DAG
 
 Authoritative two-level development plan organized into strictly nested
-Russian-doll rings (`R0`–`R2`), viewed live by `zed-dev-dag`.
+architectural layers (`R0`–`R2`), viewed live by `zed-dev-dag`.
 
 Current wave: Wave 2 (R1 Core Storage & Query Engine)
 
