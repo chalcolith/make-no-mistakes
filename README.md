@@ -101,6 +101,14 @@ Current wave: Wave 2 (R1 Core Engine)
 
 ---
 
+## Example
+
+[`examples/sample_plan_dag.md`](examples/sample_plan_dag.md) is a complete self-contained 3-layer sample plan (9 macro milestones and 16 internal module sub-nodes) rendered live by `npm start`:
+
+<a href="examples/sample_plan_dag.png"><img src="examples/sample_plan_dag.png" width="100%" alt="Rendered example nested architectural layer DAG with module sub-DAGs" /></a>
+
+---
+
 ## Using as an LLM Agent Skill
 
 This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: zed-dev-dag`).
