@@ -69,7 +69,7 @@ setsid -f node src/server.ts \
 
 ## `plan_dag.md` Format
 
-See [`examples/sample_plan_dag.md`](examples/sample_plan_dag.md) for a complete working example.
+See [`examples/sample_plan_dag.md`](examples/sample_plan_dag.md) (rendered in [`examples/sample_plan_dag.png`](examples/sample_plan_dag.png)) for a complete working example.
 
 ```markdown
 # My Project Plan DAG

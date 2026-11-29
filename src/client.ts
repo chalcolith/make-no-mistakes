@@ -230,18 +230,33 @@ function applyView(): void {
 }
 
 function fit(ids?: string[], maxZoom = 1.15): void {
-  const list = ids && ids.length > 0 ? ids : [...positions.keys()];
+  const isAll = !ids || ids.length === 0;
+  const list = isAll ? [...positions.keys()] : ids;
   const boxes = list.flatMap((id) => {
     const p = positions.get(id);
     return p ? [p] : [];
   });
   if (boxes.length === 0) return;
-  const x0 = Math.min(...boxes.map((b) => b.x - b.w / 2));
-  const x1 = Math.max(...boxes.map((b) => b.x + b.w / 2));
-  const y0 = Math.min(...boxes.map((b) => b.y - b.h / 2));
-  const y1 = Math.max(...boxes.map((b) => b.y + b.h / 2));
+  let x0 = Math.min(...boxes.map((b) => b.x - b.w / 2));
+  let x1 = Math.max(...boxes.map((b) => b.x + b.w / 2));
+  let y0 = Math.min(...boxes.map((b) => b.y - b.h / 2));
+  let y1 = Math.max(...boxes.map((b) => b.y + b.h / 2));
+  if (isAll && extent.w > 0 && extent.h > 0) {
+    x0 = Math.min(x0, 0);
+    x1 = Math.max(x1, extent.w);
+    y0 = Math.min(y0, 0);
+    y1 = Math.max(y1, extent.h);
+  } else if (lastLayout?.bands && current) {
+    const rings = new Set(list.map((id) => nodeById.get(id)?.ring).filter(Boolean));
+    for (const band of lastLayout.bands) {
+      if (rings.has(band.id)) {
+        y0 = Math.min(y0, band.y);
+        y1 = Math.max(y1, band.y + band.h);
+      }
+    }
+  }
   const r = stage.getBoundingClientRect();
-  const pad = 48;
+  const pad = 28;
   view.k = Math.min(
     maxZoom,
     (r.width - pad * 2) / Math.max(1, x1 - x0),
@@ -610,10 +625,12 @@ function drawBands(l: Layout, s: State): void {
     });
     badgeTxt.textContent = r.id;
 
+    const compactHdr = bandW < 1150;
+    const titleX = badgeX + badgeW + 20;
     const titleTxt = svgEl("text", {
-      x: String(badgeX + badgeW + 20),
-      y: String(band.y + Math.round(hdrH / 2) + 11),
-      class: "ring-band-title",
+      x: String(titleX),
+      y: String(compactHdr ? band.y + 31 : band.y + Math.round(hdrH / 2) + 11),
+      class: compactHdr ? "ring-band-title compact" : "ring-band-title",
     });
     titleTxt.textContent = r.name;
 
@@ -624,12 +641,12 @@ function drawBands(l: Layout, s: State): void {
     if (r.ready > 0) countsTxt.push(`${r.ready} ready`);
     if (r.blocked > 0) countsTxt.push(`${r.blocked} blocked`);
     const metaTxt = svgEl("text", {
-      x: String(padX + bandW - 24),
-      y: String(band.y + Math.round(hdrH / 2) + 9),
-      "text-anchor": "end",
-      class: `ring-band-meta${statusCls}`,
+      x: String(compactHdr ? titleX : padX + bandW - 24),
+      y: String(compactHdr ? band.y + 57 : band.y + Math.round(hdrH / 2) + 9),
+      "text-anchor": compactHdr ? "start" : "end",
+      class: `ring-band-meta${compactHdr ? " compact" : ""}${statusCls}`,
     });
-    metaTxt.textContent = countsTxt.join("  ·  ");
+    metaTxt.textContent = countsTxt.join(compactHdr ? " · " : "  ·  ");
 
     bandLayer.append(rect, hdrBg, sep, badgeBg, badgeTxt, titleTxt, metaTxt);
     idx++;
@@ -810,7 +827,7 @@ function fillHeaderRow(n: Node): HTMLElement {
     head.append(pill);
   }
   if (n.state === "verified") {
-    const badge = el("span", "owner-pill verified", "verified · queued");
+    const badge = el("span", "owner-pill verified", "verified");
     badge.title = "Passed verification and queued for batched wave commit";
     head.append(badge);
   } else if (n.owner && n.state !== "done") {

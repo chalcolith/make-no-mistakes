@@ -163,11 +163,13 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: no
   font: 800 32px system-ui, -apple-system, "Segoe UI", sans-serif;
   letter-spacing: -0.015em;
 }
+.ring-band-title.compact { font-size: 24px; }
 .ring-band-meta {
   fill: var(--dim);
   font: 700 24px system-ui, -apple-system, "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
 }
+.ring-band-meta.compact { font-size: 16.5px; }
 .ring-band-meta.has-live { fill: var(--verify-fg); }
 .ring-band-meta.all-done { fill: var(--done-fg); }
 
@@ -271,8 +273,8 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: no
 
 .sub-nodes { position: absolute; inset: 0; }
 .subnode {
-  position: absolute; padding: 4px 7px; border-radius: 7px; border: 1.5px solid;
-  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  position: absolute; padding: 3px 6px; border-radius: 7px; border: 1.5px solid;
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
   cursor: pointer; overflow: hidden; transition: opacity .12s, box-shadow .12s, transform .12s;
 }
 .subnode:hover { z-index: 3; }
@@ -301,11 +303,11 @@ svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: no
 .subnode.blocked .sub-dot { background: var(--bad); }
 
 .sub-code {
-  font: 800 13px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 800 12.5px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sub-desc {
-  font-size: 11px; font-weight: 500; line-height: 1.18; color: var(--text); opacity: 0.9;
+  font-size: 10.5px; font-weight: 500; line-height: 1.15; color: var(--text); opacity: 0.9;
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
 
