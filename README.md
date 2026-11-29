@@ -1,6 +1,8 @@
 # zed-dev-dag
 
-Live interactive visualizer and LLM agent skill for **nested Russian-doll development DAGs** with **compound code-module sub-DAGs**.
+Hierarchical task-structuring methodology, LLM agent skill, and live browser visualizer for complex multi-module software projects.
+
+`zed-dev-dag` organizes large engineering efforts into strictly nested concentric rings of working supersets, models milestones as an audited macro dependency DAG, decomposes each milestone into an internal module sub-DAG as the code architecture solidifies, and gives you real-time oversight as agents build, verify, and land each wave.
 
 This tool and methodology were created as the live engineering progress tracker for the development of the [Zed programming language](https://github.com/zedlanguage/zed), and are packaged here (`https://github.com/zedlanguage/zed-dev-dag`) as a standalone, project-agnostic viewer and reusable LLM skill.
 
@@ -8,15 +10,19 @@ This tool and methodology were created as the live engineering progress tracker 
 
 ---
 
-## Features
+## Core Capabilities
 
-- **Nested Russian-Doll Ring Bands (`## Rings`):** Strictly disjoint, high-contrast horizontal layer bands with bold headers and progress summaries readable even at Fit-All zoom. Works with any ring, layer, or phase scheme (`R0`–`R9`, `P0`–`P4`, custom names), or automatically groups by ID prefix.
-- **True Compound Module Sub-DAGs (`## Module sub-DAGs`):** Every macro milestone box expands to render its internal source-module dependency DAG — crossing-minimized layered layout, dedicated edge lanes around intermediate rows, zero sub-node overlaps, zero parent-box clipping, and a one-click `Sub-DAGs: On / Compact` toolbar toggle.
-- **Bold Visual Hierarchy:** Thick macro dependency edges and large arrowheads clearly separate inter-milestone flow from finer intra-box module dependencies.
-- **Unambiguous Live Execution States:** Distinct color-coded states for `Done`, `Verified` (`verified · queued`, with no stale `@verifier` badge), `Verifying [auditor]`, `Active [worker]`, auto-computed `Ready`, `Waiting`, `Deferred`, and `Blocked [reason]`.
-- **Interactive Inspection & Dependency Cones:** Hover or click any macro box or internal mini sub-node to highlight its full upstream prerequisites (blue) and downstream dependents (teal), jump between neighbors, filter by ring or status, or search across IDs, modules, owners, and file paths.
-- **Live Reload & Built-in DAG Validation:** Watches `plan_dag.md` with `fs.watch` plus a 2-second mtime fallback and SSE push, automatically validating acyclicity, exact longest-path `Level` monotonicity, transitive reduction (zero redundant edges), and `Done:` / `Verified:` status consistency.
-- **Zero Build Step:** Runs directly on Node.js >= 22.6 using native TypeScript type stripping (`d3-dag` is the sole runtime dependency).
+- **Deep Hierarchical Task Structuring:**
+  - **Concentric Russian-Doll Rings (`## Rings`):** Partition a large project into strictly nested rings (`R0`–`R9`, `P0`–`P4`, or any custom phase scheme) where every inner ring forms a complete, verified working system that outer rings extend without breaking.
+  - **Audited Macro Milestone DAG (`## Items by level`):** Express milestones as a strictly acyclic, transitively reduced dependency graph with exact longest-path levels and disjoint file-ownership boundaries so parallel workers never collide.
+  - **Nested Module Sub-DAGs (`## Module sub-DAGs`):** Decompose each macro milestone into its internal source-module dependency graph inside its parent box, evolving alongside the implementation to reflect real code architecture rather than static upfront guesses (switchable on the fly via `Sub-DAGs: On / Compact`).
+- **Real-Time Oversight as Implementation Unfolds:**
+  - **Live Execution State Tracking:** Watch in real time what agents are actively building (`Active [worker]`), what is currently under independent review (`Verifying [auditor]`), what has passed verification and is queued to land (`Verified`, with no stale owner pill), what is automatically unblocked next (`Ready`), what is committed (`Done`), and what is `Waiting`, `Deferred`, or `Blocked`.
+  - **Live Reload & Dependency Cones:** Watches `plan_dag.md` via `fs.watch` plus a 2-second mtime fallback and SSE push. Hover or click any macro milestone or internal module to trace its full upstream prerequisites and downstream dependents, inspect owned files and statuses, filter by ring or state, or search across IDs, modules, owners, and paths.
+- **Built-in Structural Validation & Mandatory Dependency Auditing:**
+  - Automatically checks acyclicity, exact longest-path `Level` monotonicity, strict transitive reduction (zero redundant edges), valid parent/sub-node references, and `Done:` / `Verified:` status consistency on every load and live edit.
+  - Pairs automated structural validation with [`SKILL.md`](SKILL.md)'s mandatory line-by-line semantic dependency audit so no downstream consumer ever bypasses an essential upstream prerequisite.
+- **Zero Build Step:** Runs directly on Node.js >= 22.6 using native TypeScript type stripping (`d3-dag` is the sole runtime dependency) and stores layout caches outside the target repository.
 
 ---
 
@@ -99,7 +105,7 @@ Current wave: Wave 2 (R1 Core Engine)
 
 This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: zed-dev-dag`).
 
-To install it for a workspace or global agent skill directory, clone or symlink this repository into your skills folder (for example `.agents/skills/zed-dev-dag/` or `~/.config/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete Russian-doll design methodology, `plan_dag.md` schema, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
+To install it for a workspace or global agent skill directory, clone or symlink this repository into your skills folder (for example `.agents/skills/zed-dev-dag/` or `~/.config/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete Russian-doll design methodology, `plan_dag.md` schema, mandatory structural and semantic dependency audit checklist, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
 
 ---
 
