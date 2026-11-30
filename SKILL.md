@@ -2,18 +2,19 @@
 name: zed-dev-dag
 description: >-
   Plan, schedule, audit, verify, and visualize complex multi-module software
-  projects using nested architectural layers, a two-level dependency DAG
-  (macro milestones plus internal module sub-DAGs) in docs/plan_dag.md,
-  V-model verification with near-perfect coverage and separate-tree O(n log n)
-  scaling benchmarks, wave-batched multi-agent execution, and a live
-  interactive browser viewer. Activate when designing a large software roadmap,
-  decomposing work into acyclic parallel waves, auditing structural and
-  semantic dependencies, establishing verification and scaling checks, tracking
+  projects across three upfront planning levels (nested architectural layers /
+  rings, goal-level milestones, and fine-grained task sub-DAGs for every goal)
+  in docs/plan_dag.md before starting implementation, with V-model verification,
+  near-perfect coverage, separate-tree O(n log n) scaling benchmarks,
+  wave-batched multi-agent execution, and a live interactive browser viewer.
+  Activate when designing a large software roadmap, decomposing work into
+  acyclic parallel waves, auditing structural and semantic dependencies,
+  establishing verification and scaling checks, tracking
   active/verifying/verified/done state across workers, or running the live DAG
   visualizer.
 ---
 
-# Nested Architectural Layers & Two-Level Development DAG Methodology
+# Nested Architectural Layers & Three-Level Development DAG Methodology
 
 Use this skill to organize any multi-component software engineering project so
 that work progresses inside-out in verifiable, parallel waves with zero cyclic
@@ -43,12 +44,35 @@ phases `P0, P1, ...`) where every outer ring strictly nests every inner ring:
      tests, coverage, and performance checks before downstream items depend on
      its interface.
 
+### 1.1 Mandatory Three-Level Upfront Planning Before Implementation
+
+**Non-negotiable rule:** Plan and audit the **full DAG across all three levels
+before starting any implementation work**:
+
+1. **Outer level — Nested Architectural Layers / Rings -> Implementation Phases (`## Rings`):**
+   Define every concentric ring or implementation phase from the innermost core
+   to the outermost layer so strict additive nesting is settled upfront.
+2. **Goal level — Milestone DAG (`## Items by level`):**
+   Plan every goal-level milestone across every ring with exact longest-path
+   levels, strict transitive reduction of `Needs`, and disjoint `Files`
+   ownership boundaries.
+3. **Task level — Fine-Grained Sub-DAGs (`## Module sub-DAGs`):**
+   Build out a concrete, fine-grained task/module sub-DAG for **every**
+   goal-level item (**zero unrefined goals!**) before writing implementation
+   code.
+
+Task sub-DAGs can always be refined, split, or adapted as implementation
+unfolds — brainstorming and auditing all three levels upfront prevents
+architectural blind spots, missed prerequisites, and hidden dependency cycles
+before any worker commits to code.
+
 ---
 
-## 2. Two-Level Plan Specification (`docs/plan_dag.md`)
+## 2. Three-Level Plan Specification (`docs/plan_dag.md`)
 
 Keep the entire project roadmap and live status in one authoritative Markdown
-file (typically `docs/plan_dag.md`) with up to three Markdown tables:
+file (typically `docs/plan_dag.md`) with three core tables (one per planning
+level) plus optional `## Status` and `## Completion log` sections:
 
 ### 2.1 Ring / Layer / Phase Band Titles (`## Rings`)
 
@@ -119,10 +143,11 @@ Consistency invariants enforced by the plan reader and validator:
 - A `Verified:` macro item must have all its module sub-nodes marked `Done:` or
   `Verified:`.
 
-### 2.4 Nested Module Sub-DAGs (`## Module sub-DAGs`)
+### 2.4 Fine-Grained Task / Module Sub-DAGs (`## Module sub-DAGs`)
 
-Decompose macro items into their internal module dependency DAGs as soon as
-module structure is clear:
+Decompose **every** goal-level item in `## Items by level` into its internal
+task/module dependency sub-DAG before starting implementation (Section 1.1),
+then refine it as the concrete code layout evolves:
 
 ```markdown
 ## Module sub-DAGs
@@ -135,14 +160,17 @@ module structure is clear:
 ```
 
 Rules for `## Module sub-DAGs`:
+- **Complete goal coverage before execution:** Every goal-level item in
+  `## Items by level` must have a task sub-DAG before implementation begins
+  (zero unrefined goals). While the viewer renders unrefined cards compactly
+  during initial drafting, do not start execution waves until every goal is
+  decomposed and audited.
 - `Parent` must match an `Id` in `## Items by level`.
 - `(Parent, Id)` pairs must be unique.
 - `Needs` references sibling `Id`s within the **same** `Parent` (or `none`).
 - Each parent's sub-DAG must be strictly acyclic and transitively reduced.
-- Macro items without rows in `## Module sub-DAGs` remain valid and render as
-  compact cards until decomposed.
-- Keep sub-DAG modules aligned with actual source modules as implementation
-  evolves so the diagram reflects real architecture, not stale plans.
+- Refine and adapt sub-DAG tasks as implementation unfolds so the diagram
+  always reflects real architecture rather than stale assumptions.
 
 ### 2.5 Live Status Box (`## Status`)
 
@@ -255,6 +283,10 @@ errors:
 - **Valid references and uniqueness:** unique ring IDs, unique macro IDs,
   unique `(Parent, Id)` pairs, every sub-DAG `Parent` exists in
   `## Items by level`, and every `Needs` target exists in its scope.
+- **Complete three-level planning coverage:** before starting any
+  implementation wave, confirm every goal-level row in `## Items by level`
+  maps to a declared ring in `## Rings` and has a fine-grained task sub-DAG
+  in `## Module sub-DAGs` (zero unrefined goals).
 - **Status consistency and clean badges:** `Done:` rows only depend on `Done:`
   rows; `Verified:` rows only depend on `Done:` or `Verified:` rows; `Done:` /
   `Verified:` parents contain no unfinished sub-nodes; and `Done:` / `Verified:`

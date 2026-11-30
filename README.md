@@ -2,7 +2,7 @@
 
 Hierarchical task-structuring methodology, LLM agent skill, and live browser visualizer for complex multi-module software projects.
 
-`zed-dev-dag` organizes large engineering efforts into strictly nested concentric rings of working supersets, models milestones as an audited macro dependency DAG, decomposes each milestone into an internal module sub-DAG as the code architecture solidifies, and gives you real-time oversight as agents build, verify, and land each wave.
+`zed-dev-dag` organizes large engineering efforts upfront across **three planning levels** before implementation starts — strictly nested architectural layers/rings (`## Rings`), an audited goal-level milestone DAG (`## Items by level`), and fine-grained task/module sub-DAGs for **every** goal (`## Module sub-DAGs`, refined as code unfolds) — giving you real-time oversight as agents build, verify, and land each wave.
 
 This tool and methodology were created as the live engineering progress tracker for the development of the [Zed programming language](https://github.com/zedlanguage/zed), and are packaged here (`https://github.com/zedlanguage/zed-dev-dag`) as a standalone, project-agnostic viewer and reusable LLM skill.
 
@@ -12,10 +12,10 @@ This tool and methodology were created as the live engineering progress tracker 
 
 ## Core Capabilities
 
-- **Deep Hierarchical Task Structuring:**
-  - **Nested Architectural Layers (`## Rings` / `## Layers`):** Partition a large project into strictly nested architectural layers (`R0`–`R9`, `P0`–`P4`, or any custom layer scheme) where every inner layer forms a complete, verified working system that outer layers extend without breaking.
-  - **Audited Macro Milestone DAG (`## Items by level`):** Express milestones as a strictly acyclic, transitively reduced dependency graph with exact longest-path levels and disjoint file-ownership boundaries so parallel workers never collide.
-  - **Nested Module Sub-DAGs (`## Module sub-DAGs`):** Decompose each macro milestone into its internal source-module dependency graph inside its parent box, evolving alongside the implementation to reflect real code architecture rather than static upfront guesses (switchable on the fly via `Sub-DAGs: On / Compact`).
+- **Deep Three-Level Upfront Task Structuring (Planned Before Implementation):**
+  - **1. Outer Level — Nested Architectural Layers / Rings (`## Rings` / `## Layers` / `## Phases`):** Partition a large project into strictly nested architectural layers (`R0`–`R9`, `P0`–`P4`, or any custom layer scheme) from innermost core to outermost phase, where every inner layer forms a complete, verified working system that outer layers extend without breaking.
+  - **2. Goal Level — Audited Milestone DAG (`## Items by level`):** Plan every goal-level milestone across every ring as a strictly acyclic, transitively reduced dependency graph with exact longest-path levels and disjoint file-ownership boundaries so parallel workers never collide.
+  - **3. Task Level — Fine-Grained Sub-DAGs for Every Goal (`## Module sub-DAGs`):** Build out a fine-grained internal task/module sub-DAG for **every** goal-level item (zero unrefined goals) before writing implementation code — surfacing blind spots and hidden dependency cycles early while remaining easy to refine and adapt as implementation unfolds (switchable on the fly via `Sub-DAGs: On / Compact`).
 - **Real-Time Oversight as Implementation Unfolds:**
   - **Live Status Box (`## Status`) & Reverse-Chronological Completion Log (`## Completion log`):** Renders an optional `## Status` Markdown section directly above **Live queue**, and displays timestamped completion status updates (tests written/passing, coverage, `1x -> 8x` scaling factors, and issues solved) inside vertically expanding **Completed** cards sorted newest-first, plus a content-hugging detail inspector when any item is selected.
   - **Live Execution State Tracking:** Watch in real time what agents are actively building (`Active [worker]`), what is currently under independent review (`Verifying [auditor]`), what has passed verification and is queued to land (`Verified`, with no stale owner pill), what is automatically unblocked next (`Ready`), what is committed (`Done`), and what is `Waiting`, `Deferred`, or `Blocked`.
