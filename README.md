@@ -30,17 +30,51 @@ This tool and methodology were created as the live engineering progress tracker 
 
 ---
 
-## Quickstart
+## Installation
+
+Clone the repository and run `./install.sh` to install the `zed-dev-dag` skill into **Claude Code**, **Codex**, and **Antigravity** and install the live viewer dependencies (`Node.js >= 22.6` required):
 
 ```bash
 git clone https://github.com/zedlanguage/zed-dev-dag.git
 cd zed-dev-dag
-npm install
+./install.sh
+```
 
+By default, `./install.sh` runs `npm install` (when `node_modules` is not yet present) and symlinks this checkout into all three standard skill directories so `git pull` keeps every tool up to date:
+
+| Tool | Skill discovery directory |
+|---|---|
+| Claude Code | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/zed-dev-dag` |
+| Codex | `${CODEX_HOME:-$HOME/.codex}/skills/zed-dev-dag` |
+| Antigravity | `${GEMINI_HOME:-$HOME/.gemini}/skills/zed-dev-dag` |
+
+### Installer Options
+
+```bash
+# Install into specific tools only:
+./install.sh --claude
+./install.sh --codex --antigravity
+
+# Copy files instead of symlinking, or overwrite an existing non-symlink directory:
+./install.sh --copy --force
+
+# Skip `npm install` (skill files only):
+./install.sh --no-npm
+
+# Uninstall from all (or selected) tools:
+./install.sh --uninstall
+./install.sh --codex --uninstall
+```
+
+---
+
+## Quickstart
+
+```bash
 # Try the bundled sample project right away:
 npm start
 
-# Or point it at any project's plan_dag.md:
+# Or point the live viewer at any project's plan_dag.md:
 node src/server.ts \
   --plan /path/to/your-project/docs/plan_dag.md \
   --repo /path/to/your-project \
@@ -129,7 +163,7 @@ Workspace layout and CI checks sealed (`14/14` tests passing, `98.1%` lines, `1x
 
 This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: zed-dev-dag`).
 
-To install it for a workspace or global agent skill directory, clone or symlink this repository into your skills folder (for example `.agents/skills/zed-dev-dag/` or `~/.config/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete nested architectural layers methodology, `plan_dag.md` schema, mandatory structural and semantic dependency audit checklist, V-model verification and `O(n log n)` scaling discipline, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
+To install globally for Claude Code, Codex, and Antigravity, run `./install.sh` (see [Installation](#installation)). For a single repository, symlink or copy this directory into your workspace skills folder (for example `.agents/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete nested architectural layers methodology, `plan_dag.md` schema (including `## Status` and `## Completion log`), mandatory structural and semantic dependency audit checklist, V-model verification and `O(n log n)` scaling discipline, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
 
 ---
 
