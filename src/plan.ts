@@ -124,6 +124,7 @@ export interface GraphSummary {
   subdagParents: number;
   subnodeTotal: number;
   subnodeDone: number;
+  ringsProgress: ProgressCounts;
   goals: ProgressCounts;
   tasks: ProgressCounts;
   wave: string;
@@ -1003,6 +1004,27 @@ export function summarizeGraph(
   });
   const ringOrder = rings.map((r) => r.id);
 
+  const ringsProgress: ProgressCounts = {
+    total: rings.length,
+    done: 0,
+    verified: 0,
+    verifying: 0,
+    active: 0,
+    ready: 0,
+    waiting: 0,
+    deferred: 0,
+    blocked: 0,
+  };
+  for (const r of rings) {
+    if (r.total > 0 && r.done === r.total) ringsProgress.done++;
+    else if (r.total > 0 && r.done + r.verified === r.total) ringsProgress.verified++;
+    else if (r.blocked > 0) ringsProgress.blocked++;
+    else if (r.active > 0) ringsProgress.active++;
+    else if (r.verifying > 0) ringsProgress.verifying++;
+    else if (r.ready > 0) ringsProgress.ready++;
+    else ringsProgress.waiting++;
+  }
+
   let wave = waveHint;
   if (!wave) {
     const liveRing = rings.find(
@@ -1024,6 +1046,7 @@ export function summarizeGraph(
     subdagParents,
     subnodeTotal: tasks.total,
     subnodeDone: tasks.done,
+    ringsProgress,
     goals,
     tasks,
     wave,

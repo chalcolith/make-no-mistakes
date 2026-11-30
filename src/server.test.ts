@@ -109,6 +109,7 @@ describe("HTTP + SSE server integration", () => {
           total: number;
           subdagParents: number;
           subnodeTotal: number;
+          ringsProgress: { total: number; done: number; verified: number; active: number; waiting: number };
           goals: { total: number; done: number; verified: number; verifying: number; active: number };
           tasks: { total: number; done: number; verified: number; verifying: number; active: number };
         };
@@ -132,6 +133,16 @@ describe("HTTP + SSE server integration", () => {
       assert.equal(state.summary.total, 9);
       assert.equal(state.summary.subdagParents, 5);
       assert.equal(state.summary.subnodeTotal, 16);
+      assert.deepEqual(
+        {
+          total: state.summary.ringsProgress.total,
+          done: state.summary.ringsProgress.done,
+          verified: state.summary.ringsProgress.verified,
+          active: state.summary.ringsProgress.active,
+          waiting: state.summary.ringsProgress.waiting,
+        },
+        { total: 3, done: 1, verified: 0, active: 1, waiting: 1 },
+      );
       assert.deepEqual(
         {
           total: state.summary.goals.total,
@@ -216,7 +227,7 @@ describe("HTTP + SSE server integration", () => {
       const notFoundRes = await fetch(`${base}/does-not-exist`);
       assert.equal(notFoundRes.status, 404);
 
-      // Live SSE change event when plan_dag.md is modified.
+      // Live SSE change event when plan_dag.md is modified dynamically (adding a ring, goal, and tasks).
       const sseController = new AbortController();
       const sseRes = await fetch(`${base}/api/events`, { signal: sseController.signal });
       assert.equal(sseRes.status, 200);
@@ -224,29 +235,66 @@ describe("HTTP + SSE server integration", () => {
       const decoder = new TextDecoder();
       let buf = "";
 
+      const readUntilChange = async (minCount: number) => {
+        const deadline = Date.now() + 4_000;
+        while ((buf.match(/data: change/g)?.length ?? 0) < minCount && Date.now() < deadline) {
+          const chunk = await Promise.race([
+            reader.read(),
+            new Promise<{ done: true; value: undefined }>((r) =>
+              setTimeout(() => r({ done: true, value: undefined }), 500),
+            ),
+          ]);
+          if (chunk.value) buf += decoder.decode(chunk.value, { stream: true });
+        }
+        assert.ok(
+          (buf.match(/data: change/g)?.length ?? 0) >= minCount,
+          `expected >= ${minCount} SSE change events, got: ${buf}`,
+        );
+      };
+
       // Wait for initial retry header before editing file.
       const firstChunk = await reader.read();
       buf += decoder.decode(firstChunk.value, { stream: true });
       assert.ok(buf.includes("retry:"));
 
-      writeFileSync(
-        planCopy,
-        sampleMd.replace("Wave 2 (R1 Core Storage & Query Engine)", "Wave 3 (R2 Replication & Tooling)"),
-        "utf8",
-      );
+      // Add a new ring (R3), a new goal (R3-01), and 2 new tasks inside R3-01.
+      const expandedMd = sampleMd
+        .replace(
+          "| R2 | Replication & Tooling |",
+          "| R2 | Replication & Tooling |\n| R3 | Cloud Extensions |",
+        )
+        .replace(
+          "| 4 | R2-02 | Prometheus metrics exporter and live inspection CLI | S | no | R1-04 | `crates/atlas-ops/` |",
+          "| 4 | R2-02 | Prometheus metrics exporter and live inspection CLI | S | no | R1-04 | `crates/atlas-ops/` |\n| 5 | R3-01 | Remote snapshot shipping | M | no | R2-01, R2-02 | `crates/atlas-cloud/` |",
+        )
+        .replace(
+          "| R1-03 | api | Public get, scan, and batch-write engine facade | merge-iter | `crates/atlas-query/src/lib.rs` |",
+          "| R1-03 | api | Public get, scan, and batch-write engine facade | merge-iter | `crates/atlas-query/src/lib.rs` |\n| R3-01 | upload | Chunked snapshot uploader | none | `crates/atlas-cloud/src/upload.rs` |\n| R3-01 | verify | Remote manifest verification | upload | `crates/atlas-cloud/src/verify.rs` |",
+        );
+      writeFileSync(planCopy, expandedMd, "utf8");
+      await readUntilChange(1);
 
-      const changeDeadline = Date.now() + 4_000;
-      while (!buf.includes("data: change") && Date.now() < changeDeadline) {
-        const chunk = await Promise.race([
-          reader.read(),
-          new Promise<{ done: true; value: undefined }>((r) =>
-            setTimeout(() => r({ done: true, value: undefined }), 500),
-          ),
-        ]);
-        if (chunk.value) buf += decoder.decode(chunk.value, { stream: true });
-      }
+      const expandedState = (await (await fetch(`${base}/api/state`)).json()) as typeof state;
+      assert.deepEqual(expandedState.problems, []);
+      assert.equal(expandedState.summary.ringsProgress.total, 4);
+      assert.equal(expandedState.summary.goals.total, 10);
+      assert.equal(expandedState.summary.tasks.total, 18);
+
+      // Remove the added ring/goal/tasks and mark R1-01 Done: counts and nodes shrink cleanly with zero stale entries.
+      const shrunkMd = sampleMd
+        .replace("| 2 | R1-01 | Verified:", "| 2 | R1-01 | Done:")
+        .replace("| R1-01 | reader | Verified:", "| R1-01 | reader | Done:");
+      writeFileSync(planCopy, shrunkMd, "utf8");
+      await readUntilChange(2);
+
+      const shrunkState = (await (await fetch(`${base}/api/state`)).json()) as typeof state;
+      assert.deepEqual(shrunkState.problems, []);
+      assert.equal(shrunkState.summary.ringsProgress.total, 3);
+      assert.equal(shrunkState.summary.goals.total, 9);
+      assert.equal(shrunkState.summary.goals.done, 4);
+      assert.equal(shrunkState.summary.tasks.total, 16);
+      assert.equal(shrunkState.summary.tasks.done, 13);
       sseController.abort();
-      assert.ok(buf.includes("data: change"), `expected SSE change event, got: ${buf}`);
 
       // Removing ## Status and ## Completion log cleanly returns null fields in /api/state.
       const withoutExtras = sampleMd

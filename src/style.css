@@ -15,6 +15,8 @@
   --band-hdr-live: rgba(2, 132, 199, 0.16); --band-hdr-done: rgba(31, 132, 73, 0.16);
   --band-badge: #1e293b; --band-badge-fg: #ffffff;
   --sub-vp-bg: rgba(255, 255, 255, 0.72); --sub-vp-line: rgba(15, 23, 42, 0.14);
+  --strip-div-ring: rgba(15, 23, 42, 0.34); --strip-div-goal: rgba(15, 23, 42, 0.24);
+  --strip-div-task: rgba(15, 23, 42, 0.14); --strip-div-sat: rgba(255, 255, 255, 0.36);
   --card-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
 }
 @media (prefers-color-scheme: dark) {
@@ -34,6 +36,8 @@
     --band-hdr-live: rgba(56, 189, 248, 0.20); --band-hdr-done: rgba(63, 185, 112, 0.20);
     --band-badge: #e2e8f0; --band-badge-fg: #0f172a;
     --sub-vp-bg: rgba(15, 19, 24, 0.56); --sub-vp-line: rgba(255, 255, 255, 0.13);
+    --strip-div-ring: rgba(0, 0, 0, 0.45); --strip-div-goal: rgba(0, 0, 0, 0.34);
+    --strip-div-task: rgba(255, 255, 255, 0.14); --strip-div-sat: rgba(0, 0, 0, 0.32);
     --card-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
   }
 }
@@ -45,11 +49,12 @@ body {
   font: 13.5px/1.38 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 header {
-  grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px;
-  padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
+  grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px;
+  padding: 7px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.hdr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.hdr-filters { justify-content: space-between; gap: 6px 12px; padding-top: 4px; border-top: 1px solid var(--line); }
+.hdr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.hdr-hierarchy { width: 100%; padding-top: 4px; border-top: 1px solid var(--line); }
+.hdr-filters { justify-content: space-between; gap: 5px 10px; }
 .brand { display: flex; align-items: center; gap: 8px; }
 h1 { font-size: 17px; font-weight: 800; margin: 0; letter-spacing: -0.015em; }
 h1.lost { color: var(--bad); }
@@ -62,25 +67,92 @@ h2 { font-size: 14.5px; font-weight: 700; margin: 0 0 6px; }
   font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
   background: var(--blocked-bg); color: var(--bad); border: 1.5px solid var(--bad);
 }
-.progress-stack { display: flex; flex-direction: column; gap: 3px; }
-.progress-wrap { display: flex; align-items: center; gap: 7px; line-height: 1.15; }
-.progress-label {
-  min-width: 38px; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
-  letter-spacing: 0.03em; color: var(--dim);
+
+/* Unified 3-row hierarchical progress strip (Rings -> Goals -> Tasks) */
+.hier-progress {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 2px; column-gap: 10px; align-items: center; width: 100%;
 }
-.progress-bar {
-  display: flex; width: 118px; height: 8px; border-radius: 999px; overflow: hidden;
-  background: var(--wait-bg); border: 1px solid var(--line); flex: none;
+.hier-track {
+  display: grid; width: 100%; min-width: 0; overflow: hidden;
+  border-radius: 5px; border: 1px solid var(--line); background: var(--wait-bg);
 }
-.progress-bar .seg { height: 100%; transition: width .35s; }
-.progress-bar .seg.done { background: var(--done-line); }
-.progress-bar .seg.verified { background: var(--verified-line); }
-.progress-bar .seg.verifying { background: var(--verify-line); }
-.progress-bar .seg.active { background: var(--active-line); }
-.progress-bar .seg.ready { background: var(--ready-line); }
-.progress-text {
-  font-size: 11.5px; font-weight: 700; color: var(--text);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
+.hier-track.rings { height: 22px; }
+.hier-track.goals { height: 12px; }
+.hier-track.tasks { height: 10px; }
+
+.hier-cell {
+  display: flex; align-items: center; justify-content: center;
+  min-width: 0; height: 100%; padding: 0; margin: 0; border: 0; border-radius: 0;
+  background: var(--wait-bg); color: var(--wait-fg);
+  cursor: pointer; position: relative; overflow: hidden;
+  transition: filter .12s;
+}
+.hier-cell:hover { filter: brightness(1.09); z-index: 2; }
+.hier-cell:focus-visible { outline: 2px solid var(--lit-up); outline-offset: -2px; z-index: 3; }
+
+.hier-cell.ring {
+  font: 800 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: -0.02em; white-space: nowrap;
+}
+.hier-cell.ring:not(:last-child) { box-shadow: inset -1.5px 0 0 var(--strip-div-ring); }
+.hier-cell.goal:not(:last-child) { box-shadow: inset -1px 0 0 var(--strip-div-goal); }
+.hier-cell.task:not(:last-child) { box-shadow: inset -1px 0 0 var(--strip-div-task); }
+
+.hier-cell.done { background: var(--done-line); color: #ffffff; }
+.hier-cell.verified { background: var(--verified-line); color: #ffffff; }
+.hier-cell.verifying { background: var(--verify-line); color: #ffffff; }
+.hier-cell.active { background: var(--active-line); color: #ffffff; }
+.hier-cell.ready { background: var(--ready-line); color: #ffffff; }
+.hier-cell.blocked { background: var(--bad); color: #ffffff; }
+.hier-cell.waiting { background: var(--wait-line); color: var(--wait-fg); opacity: 0.72; }
+
+.hier-cell.ring.done:not(:last-child),
+.hier-cell.ring.verified:not(:last-child),
+.hier-cell.ring.verifying:not(:last-child),
+.hier-cell.ring.active:not(:last-child),
+.hier-cell.ring.ready:not(:last-child),
+.hier-cell.ring.blocked:not(:last-child) {
+  box-shadow: inset -1.5px 0 0 var(--strip-div-sat);
+}
+.hier-cell.goal.done:not(:last-child),
+.hier-cell.goal.verified:not(:last-child),
+.hier-cell.goal.verifying:not(:last-child),
+.hier-cell.goal.active:not(:last-child),
+.hier-cell.goal.ready:not(:last-child),
+.hier-cell.goal.blocked:not(:last-child) {
+  box-shadow: inset -1px 0 0 var(--strip-div-sat);
+}
+.hier-cell.task.done:not(:last-child),
+.hier-cell.task.verified:not(:last-child),
+.hier-cell.task.verifying:not(:last-child),
+.hier-cell.task.active:not(:last-child),
+.hier-cell.task.ready:not(:last-child),
+.hier-cell.task.blocked:not(:last-child) {
+  box-shadow: inset -1px 0 0 var(--strip-div-sat);
+}
+
+.hier-cell.ring.active-filter {
+  outline: 2.5px solid var(--lit-up); outline-offset: -2.5px; z-index: 3;
+}
+.hier-cell.goal.selected {
+  outline: 2px solid var(--lit-up); outline-offset: -2px; z-index: 3;
+}
+.hier-cell.goal:hover, .hier-cell.task:hover {
+  outline: 1.5px solid var(--text); outline-offset: -1.5px;
+}
+
+.hier-summary {
+  font: 600 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--dim); white-space: nowrap; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hier-summary b { color: var(--text); font-weight: 800; }
+
+.filter-status { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.active-ring-pill {
+  font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+  background: var(--verify-bg); color: var(--verify-fg); border: 1.5px solid var(--lit-up);
 }
 
 .counts, .machine { display: flex; gap: 13px; }
@@ -105,19 +177,7 @@ button.toggle-on {
   background: var(--verify-bg); border-color: var(--verify-line); color: var(--verify-fg);
 }
 
-.ring-bar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-.ring-chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px;
-  font-size: 11.5px; border: 1px solid var(--line); background: var(--bg);
-}
-.ring-chip b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; }
-.ring-chip span { color: var(--dim); font-variant-numeric: tabular-nums; }
-.ring-chip.done { background: var(--done-bg); border-color: var(--done-line); color: var(--done-fg); }
-.ring-chip.verified { background: var(--verified-bg); border-color: var(--verified-line); color: var(--verified-fg); }
-.ring-chip.verifying { background: var(--verify-bg); border-color: var(--verify-line); color: var(--verify-fg); }
-.ring-chip.active { background: var(--active-bg); border-color: var(--active-line); color: var(--active-fg); }
-.ring-chip.ready { background: var(--ready-bg); border-color: var(--ready-line); color: var(--ready-fg); }
-.ring-chip.active-filter, .chip.active-filter {
+.chip.active-filter {
   outline: 2px solid var(--lit-up); outline-offset: 1px; font-weight: 700;
 }
 

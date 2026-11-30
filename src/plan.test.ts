@@ -182,6 +182,17 @@ echo ok
     assert.equal(state.summary.waiting, 3);
     assert.equal(state.summary.subdagParents, 5);
     assert.equal(state.summary.subnodeTotal, 16);
+    assert.deepEqual(state.summary.ringsProgress, {
+      total: 3,
+      done: 1,
+      verified: 0,
+      verifying: 0,
+      active: 1,
+      ready: 0,
+      waiting: 1,
+      deferred: 0,
+      blocked: 0,
+    });
     assert.deepEqual(state.summary.goals, {
       total: 9,
       done: 3,

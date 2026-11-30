@@ -31,7 +31,7 @@ interface GraphSummary {
   total: number; done: number; verified: number; verifying: number; active: number;
   ready: number; waiting: number; deferred: number; blocked: number;
   subdagParents: number; subnodeTotal: number; subnodeDone: number;
-  goals?: ProgressCounts; tasks?: ProgressCounts;
+  ringsProgress?: ProgressCounts; goals?: ProgressCounts; tasks?: ProgressCounts;
   wave: string; ringOrder: string[]; rings: RingSummary[];
 }
 interface State {
@@ -148,24 +148,6 @@ problemBtn.style.display = "none";
 problemBtn.addEventListener("click", () => showProblems());
 brand.append(titleEl, waveBadge, problemBtn);
 
-function makeProgressRow(label: string, cls: string): {
-  row: HTMLElement;
-  bar: HTMLElement;
-  text: HTMLElement;
-} {
-  const row = el("div", `progress-wrap ${cls}`);
-  const lbl = el("span", "progress-label", label);
-  const bar = el("div", "progress-bar");
-  const text = el("span", "progress-text");
-  row.append(lbl, bar, text);
-  return { row, bar, text };
-}
-
-const progressStack = el("div", "progress-stack");
-const goalsProgress = makeProgressRow("Goals", "progress-goals");
-const tasksProgress = makeProgressRow("Tasks", "progress-tasks");
-progressStack.append(goalsProgress.row, tasksProgress.row);
-
 const counts = el("div", "counts");
 const machine = el("div", "machine");
 
@@ -184,10 +166,14 @@ function button(label: string, help: string, act: () => void): HTMLButtonElement
   return b;
 }
 
-rowMain.append(brand, progressStack, counts, search, tools, machine);
+rowMain.append(brand, counts, search, tools, machine);
+
+const rowHierarchy = el("div", "hdr-row hdr-hierarchy");
+const hierProgress = el("div", "hier-progress");
+rowHierarchy.append(hierProgress);
 
 const rowFilters = el("div", "hdr-row hdr-filters");
-const ringBar = el("div", "ring-bar");
+const filterStatus = el("div", "filter-status");
 const legend = el("div", "legend");
 const legendButtons = new Map<string, HTMLButtonElement>();
 for (const [key, cls, label] of [
@@ -207,8 +193,8 @@ for (const [key, cls, label] of [
   legendButtons.set(key, b);
   legend.append(b);
 }
-rowFilters.append(ringBar, legend);
-top.append(rowMain, rowFilters);
+rowFilters.append(filterStatus, legend);
+top.append(rowMain, rowHierarchy, rowFilters);
 
 const stage = el("main");
 const world = el("div", "world");
@@ -395,8 +381,24 @@ function toggleRingFilter(ring: string): void {
 
 function updateFilterChips(): void {
   for (const [k, btn] of legendButtons) btn.classList.toggle("active-filter", statusFilter === k);
-  for (const btn of ringBar.querySelectorAll<HTMLButtonElement>("button.ring-chip")) {
-    btn.classList.toggle("active-filter", ringFilter === btn.dataset.ring);
+  for (const cell of hierProgress.querySelectorAll<HTMLElement>(".hier-cell.ring")) {
+    cell.classList.toggle("active-filter", ringFilter === cell.dataset.ring);
+  }
+  for (const cell of hierProgress.querySelectorAll<HTMLElement>(".hier-cell.goal")) {
+    cell.classList.toggle("selected", selected === cell.dataset.id);
+  }
+  filterStatus.replaceChildren();
+  if (ringFilter) {
+    const rInfo = current?.summary.rings.find((r) => r.id === ringFilter);
+    const pill = el(
+      "button",
+      "active-ring-pill",
+      `Ring: ${ringFilter}${rInfo && rInfo.name !== rInfo.id ? ` · ${rInfo.name}` : ""} ×`,
+    );
+    pill.type = "button";
+    pill.title = "Clear ring filter";
+    pill.addEventListener("click", () => toggleRingFilter(ringFilter!));
+    filterStatus.append(pill);
   }
 }
 
@@ -948,37 +950,72 @@ function fill(card: HTMLElement, n: Node, sublayout?: SubLayout): void {
   card.replaceChildren(head, body);
 }
 
-function fillProgressBar(
-  target: { row: HTMLElement; bar: HTMLElement; text: HTMLElement },
-  label: string,
-  p: ProgressCounts,
-): void {
-  const total = Math.max(1, p.total);
-  target.bar.replaceChildren();
-  const addSeg = (cls: string, count: number, name: string) => {
-    if (count <= 0) return;
-    const seg = el("div", `seg ${cls}`);
-    seg.style.width = `${(count / total) * 100}%`;
-    seg.title = `${label} — ${name}: ${count}/${p.total}`;
-    target.bar.append(seg);
-  };
-  addSeg("done", p.done, "Done");
-  addSeg("verified", p.verified, "Verified (queued to land)");
-  addSeg("verifying", p.verifying, "Verifying");
-  addSeg("active", p.active, "Active");
-  addSeg("ready", p.ready, "Ready");
-  const pct = Math.round((p.done / total) * 100);
-  target.text.textContent = `${p.done}/${p.total} (${pct}%)`;
-  const parts = [`${p.done} done`];
+function topoOrderSubnodes(subnodes: SubNode[]): SubNode[] {
+  if (subnodes.length <= 1) return [...subnodes];
+  const idx = new Map(subnodes.map((s, i) => [s.id, i]));
+  const indeg = new Map(subnodes.map((s) => [s.id, 0]));
+  const adj = new Map<string, string[]>(subnodes.map((s) => [s.id, []]));
+  const byId = new Map(subnodes.map((s) => [s.id, s]));
+  for (const s of subnodes) {
+    for (const need of s.needs) {
+      if (!idx.has(need) || need === s.id) continue;
+      adj.get(need)!.push(s.id);
+      indeg.set(s.id, (indeg.get(s.id) ?? 0) + 1);
+    }
+  }
+  const ready = subnodes.filter((s) => (indeg.get(s.id) ?? 0) === 0);
+  const out: SubNode[] = [];
+  while (ready.length > 0) {
+    ready.sort((a, b) => (idx.get(a.id) ?? 0) - (idx.get(b.id) ?? 0));
+    const cur = ready.shift()!;
+    out.push(cur);
+    for (const dep of adj.get(cur.id) ?? []) {
+      const next = (indeg.get(dep) ?? 1) - 1;
+      indeg.set(dep, next);
+      if (next === 0) ready.push(byId.get(dep)!);
+    }
+  }
+  if (out.length < subnodes.length) {
+    const seen = new Set(out.map((s) => s.id));
+    for (const s of subnodes) if (!seen.has(s.id)) out.push(s);
+  }
+  return out;
+}
+
+function ringCellStatus(r: RingSummary): string {
+  if (r.total > 0 && r.done === r.total) return "done";
+  if (r.total > 0 && r.done + r.verified === r.total) return "verified";
+  if (r.blocked > 0) return "blocked";
+  if (r.active > 0) return "active";
+  if (r.verifying > 0) return "verifying";
+  if (r.verified > 0) return "verified";
+  if (r.ready > 0) return "ready";
+  return "unstarted";
+}
+
+function progressSummaryTooltip(label: string, p: ProgressCounts): string {
+  const parts: string[] = [`${p.done} done`];
   if (p.verified > 0) parts.push(`${p.verified} verified`);
   if (p.verifying > 0) parts.push(`${p.verifying} verifying`);
   if (p.active > 0) parts.push(`${p.active} active`);
   if (p.ready > 0) parts.push(`${p.ready} ready`);
   if (p.blocked > 0) parts.push(`${p.blocked} blocked`);
-  target.row.title = `${label}: ${parts.join(", ")} of ${p.total}`;
+  if (p.waiting > 0) parts.push(`${p.waiting} waiting`);
+  if (p.deferred > 0) parts.push(`${p.deferred} deferred`);
+  return `${label}: ${p.done + p.verified}/${p.total} completed (${parts.join(", ")})`;
 }
 
-function renderProgress(s: State): void {
+function makeSummaryLabel(label: string, p: ProgressCounts): HTMLElement {
+  const cell = el("div", "hier-summary");
+  cell.append(
+    el("span", "hier-summary-key", `${label}: `),
+    el("b", "", `${p.done + p.verified}/${p.total}`),
+  );
+  cell.title = progressSummaryTooltip(label, p);
+  return cell;
+}
+
+function renderHierarchyProgress(s: State): void {
   const sum = s.summary;
   waveBadge.textContent = sum.wave || "Live DAG";
   waveBadge.style.display = sum.wave ? "" : "none";
@@ -990,7 +1027,115 @@ function renderProgress(s: State): void {
     problemBtn.style.display = "none";
   }
 
-  const goals: ProgressCounts = sum.goals ?? {
+  hierProgress.replaceChildren();
+  if (s.nodes.length === 0) return;
+
+  const cmpGoals = (a: Node, b: Node) =>
+    a.level - b.level || a.id.localeCompare(b.id, undefined, { numeric: true });
+
+  const hasRings = sum.rings.length > 0;
+  const groups: { ring: RingSummary | null; goals: Node[] }[] = [];
+  if (hasRings) {
+    for (const r of sum.rings) {
+      const goals = s.nodes.filter((n) => n.ring === r.id).sort(cmpGoals);
+      if (goals.length > 0) groups.push({ ring: r, goals });
+    }
+    const unringed = s.nodes.filter((n) => !n.ring).sort(cmpGoals);
+    if (unringed.length > 0) groups.push({ ring: null, goals: unringed });
+  } else {
+    groups.push({ ring: null, goals: [...s.nodes].sort(cmpGoals) });
+  }
+
+  const slotsByGoal = new Map<string, number>();
+  let totalSlots = 0;
+  for (const grp of groups) {
+    for (const g of grp.goals) {
+      const slots = Math.max(1, g.subnodes.length);
+      slotsByGoal.set(g.id, slots);
+      totalSlots += slots;
+    }
+  }
+  if (totalSlots === 0) return;
+
+  const trackCols = `repeat(${totalSlots}, minmax(0, 1fr))`;
+
+  // Row 1: Rings (spans across all child goals/tasks; click filters/focuses ring).
+  if (hasRings) {
+    const ringTrack = el("div", "hier-track rings");
+    ringTrack.style.gridTemplateColumns = trackCols;
+    for (const grp of groups) {
+      let ringSlots = 0;
+      let taskTotal = 0;
+      let taskDoneVer = 0;
+      for (const g of grp.goals) {
+        ringSlots += slotsByGoal.get(g.id) ?? 1;
+        taskTotal += g.subnodes.length;
+        for (const sn of g.subnodes) {
+          if (sn.state === "done" || sn.state === "verified") taskDoneVer++;
+        }
+      }
+      if (grp.ring) {
+        const r = grp.ring;
+        const st = ringCellStatus(r);
+        const btn = el(
+          "button",
+          `hier-cell ring ${st}${ringFilter === r.id ? " active-filter" : ""}`,
+          r.id,
+        );
+        btn.type = "button";
+        btn.dataset.ring = r.id;
+        btn.style.gridColumn = `span ${ringSlots}`;
+        const goalDoneVer = r.done + r.verified;
+        const breakdown = r.verified > 0 ? ` (${r.done} done, ${r.verified} verified)` : "";
+        btn.title = `${r.id} · ${r.name} — Goals: ${goalDoneVer}/${r.total}${breakdown}${taskTotal > 0 ? ` · Tasks: ${taskDoneVer}/${taskTotal}` : ""}`;
+        btn.addEventListener("click", () => toggleRingFilter(r.id));
+        ringTrack.append(btn);
+      } else {
+        const span = el("div", "hier-cell ring unstarted", "…");
+        span.style.gridColumn = `span ${ringSlots}`;
+        span.title = `Ungrouped goals (${grp.goals.length})`;
+        ringTrack.append(span);
+      }
+    }
+    const ringsProg: ProgressCounts = sum.ringsProgress ?? {
+      total: sum.rings.length,
+      done: sum.rings.filter((r) => r.total > 0 && r.done === r.total).length,
+      verified: sum.rings.filter((r) => r.total > 0 && r.done < r.total && r.done + r.verified === r.total).length,
+      verifying: sum.rings.filter((r) => r.verifying > 0).length,
+      active: sum.rings.filter((r) => r.active > 0).length,
+      ready: sum.rings.filter((r) => r.ready > 0).length,
+      waiting: 0,
+      deferred: 0,
+      blocked: sum.rings.filter((r) => r.blocked > 0).length,
+    };
+    hierProgress.append(ringTrack, makeSummaryLabel("Rings", ringsProg));
+  }
+
+  // Row 2: Goals (each goal spans across its sub-tasks below; click selects & pans).
+  const goalTrack = el("div", "hier-track goals");
+  goalTrack.style.gridTemplateColumns = trackCols;
+  for (const grp of groups) {
+    for (const g of grp.goals) {
+      const slots = slotsByGoal.get(g.id) ?? 1;
+      const st = effectiveStatus(g);
+      const cell = el("button", `hier-cell goal ${st}${selected === g.id ? " selected" : ""}`);
+      cell.type = "button";
+      cell.dataset.id = g.id;
+      cell.style.gridColumn = `span ${slots}`;
+      const stLabel = STATE_LABELS[st] ?? st;
+      const ownerPart = g.owner && g.state !== "done" && g.state !== "verified" ? ` (@${g.owner})` : "";
+      const taskDoneVer = g.subnodes.filter((sn) => sn.state === "done" || sn.state === "verified").length;
+      const taskPart = g.subnodes.length > 0 ? ` — ${taskDoneVer}/${g.subnodes.length} tasks` : "";
+      cell.title = `${g.id}: ${g.cleanTitle || g.title} [${stLabel}]${ownerPart}${taskPart}`;
+      cell.setAttribute("aria-label", cell.title);
+      cell.addEventListener("click", () => {
+        select(g.id);
+        fit([g.id, ...g.needs, ...g.dependents], 1.0);
+      });
+      goalTrack.append(cell);
+    }
+  }
+  const goalsProg: ProgressCounts = sum.goals ?? {
     total: sum.total,
     done: sum.done,
     verified: sum.verified,
@@ -1001,9 +1146,10 @@ function renderProgress(s: State): void {
     deferred: sum.deferred,
     blocked: sum.blocked,
   };
-  fillProgressBar(goalsProgress, "Goals", goals);
+  hierProgress.append(goalTrack, makeSummaryLabel("Goals", goalsProg));
 
-  const tasks: ProgressCounts = sum.tasks ?? {
+  // Row 3: Tasks (uniform 1/N width; goals without sub-tasks get 1 slot to stay aligned).
+  const tasksProg: ProgressCounts = sum.tasks ?? {
     total: sum.subnodeTotal,
     done: sum.subnodeDone,
     verified: 0,
@@ -1014,37 +1160,56 @@ function renderProgress(s: State): void {
     deferred: 0,
     blocked: 0,
   };
-  if (tasks.total > 0) {
-    tasksProgress.row.style.display = "";
-    fillProgressBar(tasksProgress, "Tasks", tasks);
-  } else {
-    tasksProgress.row.style.display = "none";
+  if (tasksProg.total > 0) {
+    const taskTrack = el("div", "hier-track tasks");
+    taskTrack.style.gridTemplateColumns = trackCols;
+    for (const grp of groups) {
+      for (const g of grp.goals) {
+        const parentActionable =
+          g.state === "done" ||
+          g.state === "verified" ||
+          g.state === "verifying" ||
+          g.state === "active" ||
+          g.ready;
+        if (g.subnodes.length === 0) {
+          const st = effectiveStatus(g);
+          const cell = el("button", `hier-cell task placeholder ${st}`);
+          cell.type = "button";
+          cell.dataset.parent = g.id;
+          cell.style.gridColumn = "span 1";
+          const stLabel = STATE_LABELS[st] ?? st;
+          cell.title = `${g.id}: ${g.cleanTitle || g.title} [${stLabel}]`;
+          cell.setAttribute("aria-label", cell.title);
+          cell.addEventListener("click", () => {
+            select(g.id);
+            fit([g.id, ...g.needs, ...g.dependents], 1.0);
+          });
+          taskTrack.append(cell);
+          continue;
+        }
+        const ordered = topoOrderSubnodes(g.subnodes);
+        for (const sn of ordered) {
+          const st = sn.state === "unstarted" ? (sn.ready && parentActionable ? "ready" : "unstarted") : sn.state;
+          const cell = el("button", `hier-cell task ${st}`);
+          cell.type = "button";
+          cell.dataset.parent = g.id;
+          cell.dataset.subid = sn.id;
+          cell.style.gridColumn = "span 1";
+          const stLabel = STATE_LABELS[st] ?? st;
+          const ownerPart = sn.owner && sn.state !== "done" && sn.state !== "verified" ? ` (@${sn.owner})` : "";
+          cell.title = `${g.id}/${sn.id}: ${sn.cleanTitle || sn.title} [${stLabel}]${ownerPart}`;
+          cell.setAttribute("aria-label", cell.title);
+          cell.addEventListener("click", () => {
+            select(g.id);
+            fit([g.id, ...g.needs, ...g.dependents], 1.0);
+          });
+          taskTrack.append(cell);
+        }
+      }
+    }
+    hierProgress.append(taskTrack, makeSummaryLabel("Tasks", tasksProg));
   }
-}
-
-function renderRingRibbon(s: State): void {
-  ringBar.replaceChildren();
-  for (const r of s.summary.rings) {
-    const stateCls =
-      r.done === r.total
-        ? "done"
-        : r.active > 0
-          ? "active"
-          : r.verifying > 0
-            ? "verifying"
-            : r.verified > 0
-              ? "verified"
-              : r.ready > 0
-                ? "ready"
-                : "unstarted";
-    const btn = el("button", `ring-chip ${stateCls}${ringFilter === r.id ? " active-filter" : ""}`);
-    btn.type = "button";
-    btn.dataset.ring = r.id;
-    btn.title = `${r.id} · ${r.name} (${r.done}/${r.total} done, ${r.verified} verified, ${r.verifying} verifying, ${r.active} active, ${r.ready} ready)`;
-    btn.append(el("b", "", r.id), el("span", "", `${r.done}/${r.total}`));
-    btn.addEventListener("click", () => toggleRingFilter(r.id));
-    ringBar.append(btn);
-  }
+  updateFilterChips();
 }
 
 let lastStatusHtml: string | null | undefined = undefined;
@@ -1218,8 +1383,7 @@ function render(s: State): void {
     fit(focusIds(), 0.95);
   }
 
-  renderProgress(s);
-  renderRingRibbon(s);
+  renderHierarchyProgress(s);
 
   const sum = s.summary;
   counts.replaceChildren();
@@ -1442,6 +1606,7 @@ function selectSub(parentId: string, subId: string): void {
   selected = parentId;
   selectedSub = { parent: parentId, id: subId };
   for (const [, card] of cards) card.classList.remove("selected");
+  updateFilterChips();
   applyHighlightAndFilters();
   if (current) renderLiveQueue(current);
   showSubDetail(parentId, subId);
@@ -1451,6 +1616,7 @@ function select(id: string | null): void {
   selected = id;
   selectedSub = null;
   for (const [cid, card] of cards) card.classList.toggle("selected", cid === id);
+  updateFilterChips();
   applyHighlightAndFilters();
   if (current) renderLiveQueue(current);
   if (id) showDetail(id);
