@@ -104,7 +104,14 @@ describe("HTTP + SSE server integration", () => {
         statusMarkdown: string | null;
         statusHtml: string | null;
         problems: string[];
-        summary: { ringOrder: string[]; total: number; subdagParents: number; subnodeTotal: number };
+        summary: {
+          ringOrder: string[];
+          total: number;
+          subdagParents: number;
+          subnodeTotal: number;
+          goals: { total: number; done: number; verified: number; verifying: number; active: number };
+          tasks: { total: number; done: number; verified: number; verifying: number; active: number };
+        };
         nodes: {
           id: string;
           ring: string;
@@ -125,6 +132,26 @@ describe("HTTP + SSE server integration", () => {
       assert.equal(state.summary.total, 9);
       assert.equal(state.summary.subdagParents, 5);
       assert.equal(state.summary.subnodeTotal, 16);
+      assert.deepEqual(
+        {
+          total: state.summary.goals.total,
+          done: state.summary.goals.done,
+          verified: state.summary.goals.verified,
+          verifying: state.summary.goals.verifying,
+          active: state.summary.goals.active,
+        },
+        { total: 9, done: 3, verified: 1, verifying: 1, active: 1 },
+      );
+      assert.deepEqual(
+        {
+          total: state.summary.tasks.total,
+          done: state.summary.tasks.done,
+          verified: state.summary.tasks.verified,
+          verifying: state.summary.tasks.verifying,
+          active: state.summary.tasks.active,
+        },
+        { total: 16, done: 12, verified: 1, verifying: 1, active: 1 },
+      );
       assert.equal(state.machine.head, null);
 
       const r003 = state.nodes.find((n) => n.id === "R0-03");

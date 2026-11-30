@@ -99,6 +99,18 @@ export interface RingSummary {
   blocked: number;
 }
 
+export interface ProgressCounts {
+  total: number;
+  done: number;
+  verified: number;
+  verifying: number;
+  active: number;
+  ready: number;
+  waiting: number;
+  deferred: number;
+  blocked: number;
+}
+
 export interface GraphSummary {
   total: number;
   done: number;
@@ -112,6 +124,8 @@ export interface GraphSummary {
   subdagParents: number;
   subnodeTotal: number;
   subnodeDone: number;
+  goals: ProgressCounts;
+  tasks: ProgressCounts;
   wave: string;
   ringOrder: string[];
   rings: RingSummary[];
@@ -897,33 +911,60 @@ export function summarizeGraph(
   declaredOrder: readonly string[] = [],
   waveHint = "",
 ): GraphSummary {
-  let done = 0,
-    verified = 0,
-    verifying = 0,
-    active = 0,
-    ready = 0,
-    waiting = 0,
-    deferred = 0,
-    blocked = 0;
-  let subdagParents = 0,
-    subnodeTotal = 0,
-    subnodeDone = 0;
+  const goals: ProgressCounts = {
+    total: nodes.length,
+    done: 0,
+    verified: 0,
+    verifying: 0,
+    active: 0,
+    ready: 0,
+    waiting: 0,
+    deferred: 0,
+    blocked: 0,
+  };
+  const tasks: ProgressCounts = {
+    total: 0,
+    done: 0,
+    verified: 0,
+    verifying: 0,
+    active: 0,
+    ready: 0,
+    waiting: 0,
+    deferred: 0,
+    blocked: 0,
+  };
+  let subdagParents = 0;
   const ringMap = new Map<string, RingSummary>();
 
   for (const n of nodes) {
+    const parentActionable =
+      n.state === "done" ||
+      n.state === "verified" ||
+      n.state === "verifying" ||
+      n.state === "active" ||
+      n.ready;
     if (n.subnodes.length > 0) {
       subdagParents++;
-      subnodeTotal += n.subnodes.length;
-      for (const sn of n.subnodes) if (sn.state === "done") subnodeDone++;
+      tasks.total += n.subnodes.length;
+      for (const sn of n.subnodes) {
+        if (sn.state === "done") tasks.done++;
+        else if (sn.state === "verified") tasks.verified++;
+        else if (sn.state === "verifying") tasks.verifying++;
+        else if (sn.state === "active") tasks.active++;
+        else if (sn.state === "blocked") tasks.blocked++;
+        else if (sn.state === "waiting") tasks.deferred++;
+        else if (sn.ready && parentActionable) tasks.ready++;
+        else tasks.waiting++;
+      }
     }
-    if (n.state === "done") done++;
-    else if (n.state === "verified") verified++;
-    else if (n.state === "verifying") verifying++;
-    else if (n.state === "active") active++;
-    else if (n.state === "blocked") blocked++;
-    else if (n.state === "waiting") deferred++;
-    else if (n.ready) ready++;
-    else waiting++;
+    if (n.state === "done") goals.done++;
+    else if (n.state === "verified") goals.verified++;
+    else if (n.state === "verifying") goals.verifying++;
+    else if (n.state === "active") goals.active++;
+    else if (n.state === "blocked") goals.blocked++;
+    else if (n.state === "waiting") goals.deferred++;
+    else if (n.ready) goals.ready++;
+    else goals.waiting++;
 
     if (n.ring) {
       let r = ringMap.get(n.ring);
@@ -971,18 +1012,20 @@ export function summarizeGraph(
   }
 
   return {
-    total: nodes.length,
-    done,
-    verified,
-    verifying,
-    active,
-    ready,
-    waiting,
-    deferred,
-    blocked,
+    total: goals.total,
+    done: goals.done,
+    verified: goals.verified,
+    verifying: goals.verifying,
+    active: goals.active,
+    ready: goals.ready,
+    waiting: goals.waiting,
+    deferred: goals.deferred,
+    blocked: goals.blocked,
     subdagParents,
-    subnodeTotal,
-    subnodeDone,
+    subnodeTotal: tasks.total,
+    subnodeDone: tasks.done,
+    goals,
+    tasks,
     wave,
     ringOrder,
     rings,

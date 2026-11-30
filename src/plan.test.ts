@@ -182,6 +182,28 @@ echo ok
     assert.equal(state.summary.waiting, 3);
     assert.equal(state.summary.subdagParents, 5);
     assert.equal(state.summary.subnodeTotal, 16);
+    assert.deepEqual(state.summary.goals, {
+      total: 9,
+      done: 3,
+      verified: 1,
+      verifying: 1,
+      active: 1,
+      ready: 0,
+      waiting: 3,
+      deferred: 0,
+      blocked: 0,
+    });
+    assert.deepEqual(state.summary.tasks, {
+      total: 16,
+      done: 12,
+      verified: 1,
+      verifying: 1,
+      active: 1,
+      ready: 0,
+      waiting: 1,
+      deferred: 0,
+      blocked: 0,
+    });
 
     const verified = state.nodes.find((n) => n.id === "R1-01");
     assert.ok(verified);
@@ -342,10 +364,23 @@ Invalid timestamp should be flagged.
     assert.deepEqual(state.problems, []);
     assert.equal(state.summary.ready, 1);
     assert.equal(state.summary.waiting, 1);
+    assert.equal(state.summary.goals.ready, 1);
+    assert.equal(state.summary.tasks.total, 3);
+    assert.equal(state.summary.tasks.done, 1);
+    assert.equal(state.summary.tasks.ready, 1);
+    assert.equal(state.summary.tasks.waiting, 1);
     const r101 = state.nodes.find((n) => n.id === "R1-01")!;
     assert.equal(r101.ready, true);
     assert.equal(r101.subnodes.find((s) => s.id === "s2")!.ready, true);
     assert.equal(r101.subnodes.find((s) => s.id === "s3")!.ready, false);
+
+    // Sub-nodes inside an unactionable waiting parent stay counted as tasks.waiting, not tasks.ready.
+    const futureMd = md + `| R1-02 | f1 | Future root task | none | c1.ts |\n`;
+    const futureState = buildPlanState(futureMd);
+    assert.deepEqual(futureState.problems, []);
+    assert.equal(futureState.summary.tasks.total, 4);
+    assert.equal(futureState.summary.tasks.ready, 1);
+    assert.equal(futureState.summary.tasks.waiting, 2);
   });
 });
 

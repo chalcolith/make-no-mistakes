@@ -23,10 +23,15 @@ interface RingSummary {
   id: string; name: string; total: number; done: number; verified: number;
   verifying: number; active: number; ready: number; blocked: number;
 }
+interface ProgressCounts {
+  total: number; done: number; verified: number; verifying: number; active: number;
+  ready: number; waiting: number; deferred: number; blocked: number;
+}
 interface GraphSummary {
   total: number; done: number; verified: number; verifying: number; active: number;
   ready: number; waiting: number; deferred: number; blocked: number;
   subdagParents: number; subnodeTotal: number; subnodeDone: number;
+  goals?: ProgressCounts; tasks?: ProgressCounts;
   wave: string; ringOrder: string[]; rings: RingSummary[];
 }
 interface State {
@@ -143,10 +148,23 @@ problemBtn.style.display = "none";
 problemBtn.addEventListener("click", () => showProblems());
 brand.append(titleEl, waveBadge, problemBtn);
 
-const progressWrap = el("div", "progress-wrap");
-const progressBar = el("div", "progress-bar");
-const progressText = el("span", "progress-text");
-progressWrap.append(progressBar, progressText);
+function makeProgressRow(label: string, cls: string): {
+  row: HTMLElement;
+  bar: HTMLElement;
+  text: HTMLElement;
+} {
+  const row = el("div", `progress-wrap ${cls}`);
+  const lbl = el("span", "progress-label", label);
+  const bar = el("div", "progress-bar");
+  const text = el("span", "progress-text");
+  row.append(lbl, bar, text);
+  return { row, bar, text };
+}
+
+const progressStack = el("div", "progress-stack");
+const goalsProgress = makeProgressRow("Goals", "progress-goals");
+const tasksProgress = makeProgressRow("Tasks", "progress-tasks");
+progressStack.append(goalsProgress.row, tasksProgress.row);
 
 const counts = el("div", "counts");
 const machine = el("div", "machine");
@@ -166,7 +184,7 @@ function button(label: string, help: string, act: () => void): HTMLButtonElement
   return b;
 }
 
-rowMain.append(brand, progressWrap, counts, search, tools, machine);
+rowMain.append(brand, progressStack, counts, search, tools, machine);
 
 const rowFilters = el("div", "hdr-row hdr-filters");
 const ringBar = el("div", "ring-bar");
@@ -930,9 +948,38 @@ function fill(card: HTMLElement, n: Node, sublayout?: SubLayout): void {
   card.replaceChildren(head, body);
 }
 
+function fillProgressBar(
+  target: { row: HTMLElement; bar: HTMLElement; text: HTMLElement },
+  label: string,
+  p: ProgressCounts,
+): void {
+  const total = Math.max(1, p.total);
+  target.bar.replaceChildren();
+  const addSeg = (cls: string, count: number, name: string) => {
+    if (count <= 0) return;
+    const seg = el("div", `seg ${cls}`);
+    seg.style.width = `${(count / total) * 100}%`;
+    seg.title = `${label} — ${name}: ${count}/${p.total}`;
+    target.bar.append(seg);
+  };
+  addSeg("done", p.done, "Done");
+  addSeg("verified", p.verified, "Verified (queued to land)");
+  addSeg("verifying", p.verifying, "Verifying");
+  addSeg("active", p.active, "Active");
+  addSeg("ready", p.ready, "Ready");
+  const pct = Math.round((p.done / total) * 100);
+  target.text.textContent = `${p.done}/${p.total} (${pct}%)`;
+  const parts = [`${p.done} done`];
+  if (p.verified > 0) parts.push(`${p.verified} verified`);
+  if (p.verifying > 0) parts.push(`${p.verifying} verifying`);
+  if (p.active > 0) parts.push(`${p.active} active`);
+  if (p.ready > 0) parts.push(`${p.ready} ready`);
+  if (p.blocked > 0) parts.push(`${p.blocked} blocked`);
+  target.row.title = `${label}: ${parts.join(", ")} of ${p.total}`;
+}
+
 function renderProgress(s: State): void {
   const sum = s.summary;
-  const total = Math.max(1, sum.total);
   waveBadge.textContent = sum.wave || "Live DAG";
   waveBadge.style.display = sum.wave ? "" : "none";
 
@@ -943,21 +990,36 @@ function renderProgress(s: State): void {
     problemBtn.style.display = "none";
   }
 
-  progressBar.replaceChildren();
-  const addSeg = (cls: string, count: number, label: string) => {
-    if (count <= 0) return;
-    const seg = el("div", `seg ${cls}`);
-    seg.style.width = `${(count / total) * 100}%`;
-    seg.title = `${label}: ${count}/${total}`;
-    progressBar.append(seg);
+  const goals: ProgressCounts = sum.goals ?? {
+    total: sum.total,
+    done: sum.done,
+    verified: sum.verified,
+    verifying: sum.verifying,
+    active: sum.active,
+    ready: sum.ready,
+    waiting: sum.waiting,
+    deferred: sum.deferred,
+    blocked: sum.blocked,
   };
-  addSeg("done", sum.done, "Done");
-  addSeg("verified", sum.verified, "Verified (queued to land)");
-  addSeg("verifying", sum.verifying, "Verifying");
-  addSeg("active", sum.active, "Active");
-  addSeg("ready", sum.ready, "Ready");
-  const pct = Math.round(((sum.done + sum.verified * 0.85 + sum.verifying * 0.5) / total) * 100);
-  progressText.textContent = `${sum.done}/${sum.total} done${sum.verified > 0 ? ` · ${sum.verified} verified` : ""} (${pct}%)`;
+  fillProgressBar(goalsProgress, "Goals", goals);
+
+  const tasks: ProgressCounts = sum.tasks ?? {
+    total: sum.subnodeTotal,
+    done: sum.subnodeDone,
+    verified: 0,
+    verifying: 0,
+    active: 0,
+    ready: 0,
+    waiting: Math.max(0, sum.subnodeTotal - sum.subnodeDone),
+    deferred: 0,
+    blocked: 0,
+  };
+  if (tasks.total > 0) {
+    tasksProgress.row.style.display = "";
+    fillProgressBar(tasksProgress, "Tasks", tasks);
+  } else {
+    tasksProgress.row.style.display = "none";
+  }
 }
 
 function renderRingRibbon(s: State): void {
@@ -1167,7 +1229,6 @@ function render(s: State): void {
   stat(counts, "active", String(sum.active), sum.active > 0 ? "warn" : "");
   stat(counts, "ready", String(sum.ready), sum.ready > 0 ? "ready" : "");
   stat(counts, "waiting", String(sum.waiting));
-  if (sum.subnodeTotal > 0) stat(counts, "modules", `${sum.subnodeDone}/${sum.subnodeTotal}`);
   if (sum.deferred > 0) stat(counts, "deferred", String(sum.deferred));
   if (sum.blocked > 0) stat(counts, "blocked", String(sum.blocked), "bad");
 
