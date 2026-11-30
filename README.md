@@ -22,6 +22,8 @@ This tool and methodology were created as the live engineering progress tracker 
 - **Built-in Structural Validation & Mandatory Dependency Auditing:**
   - Automatically checks acyclicity, exact longest-path `Level` monotonicity, strict transitive reduction (zero redundant edges), valid parent/sub-node references, and `Done:` / `Verified:` status consistency on every load and live edit.
   - Pairs automated structural validation with [`SKILL.md`](SKILL.md)'s mandatory line-by-line semantic dependency audit so no downstream consumer ever bypasses an essential upstream prerequisite.
+- **V-Model Engineering, Near-Perfect Coverage & `O(n log n)` Scaling Discipline:**
+  - Guides projects with [V-model](https://en.wikipedia.org/wiki/V-model_(software_development)) rigor tailored to what is being architected — pairing each decomposition level with matching verification, requiring correctness and completeness tests targeting near-perfect to perfect coverage, and enforcing separate-tree `1x -> 8x` scaling benchmarks (`<= 9x`, or `<= 10.5x` only in extraneous cases) so every layer scales in `O(n log n)` and no worse.
 - **Zero Build Step:** Runs directly on Node.js >= 22.6 using native TypeScript type stripping (`d3-dag` is the sole runtime dependency) and stores layout caches outside the target repository.
 
 ---
@@ -87,16 +89,16 @@ Current wave: Wave 2 (R1 Core Engine)
 
 | Level | Id | Title | Size | Hard | Needs | Files |
 |---|---|---|---|---|---|---|
-| 0 | R0-01 | Done: Workspace setup | S | no | none | `Cargo.toml` |
-| 1 | R1-01 | Verified: Core storage | L | yes | R0-01 | `crates/storage/` |
-| 1 | R1-02 | Active [worker-a]: Query API | M | no | R0-01 | `crates/query/` |
+| 0 | R0-01 | Done: Workspace setup | S | no | none | `config/build` |
+| 1 | R1-01 | Verified: Core storage | L | yes | R0-01 | `modules/storage/` |
+| 1 | R1-02 | Active [worker-a]: Query API | M | no | R0-01 | `modules/query/` |
 
 ## Module sub-DAGs
 
 | Parent | Id | Title | Needs | Files |
 |---|---|---|---|---|
-| R1-01 | memtable | Done: Ordered memtable | none | `crates/storage/src/memtable.rs` |
-| R1-01 | reader | Verified: Block reader | memtable | `crates/storage/src/reader.rs` |
+| R1-01 | memtable | Done: Ordered memtable | none | `modules/storage/memtable` |
+| R1-01 | reader | Verified: Block reader | memtable | `modules/storage/reader` |
 ```
 
 ---
@@ -113,7 +115,7 @@ Current wave: Wave 2 (R1 Core Engine)
 
 This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: zed-dev-dag`).
 
-To install it for a workspace or global agent skill directory, clone or symlink this repository into your skills folder (for example `.agents/skills/zed-dev-dag/` or `~/.config/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete nested architectural layers methodology, `plan_dag.md` schema, mandatory structural and semantic dependency audit checklist, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
+To install it for a workspace or global agent skill directory, clone or symlink this repository into your skills folder (for example `.agents/skills/zed-dev-dag/` or `~/.config/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete nested architectural layers methodology, `plan_dag.md` schema, mandatory structural and semantic dependency audit checklist, V-model verification and `O(n log n)` scaling discipline, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
 
 ---
 

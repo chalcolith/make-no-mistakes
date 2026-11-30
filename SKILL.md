@@ -2,13 +2,15 @@
 name: zed-dev-dag
 description: >-
   Plan, schedule, audit, verify, and visualize complex multi-module software
-  projects using nested architectural layers, a two-level dependency
-  DAG (macro milestones plus internal module sub-DAGs) in docs/plan_dag.md,
-  wave-batched multi-agent execution, and a live interactive browser viewer.
-  Activate when designing a large software roadmap, decomposing work into
-  acyclic parallel waves, auditing structural and semantic dependencies,
-  tracking active/verifying/verified/done state across workers, or running the
-  live DAG visualizer.
+  projects using nested architectural layers, a two-level dependency DAG
+  (macro milestones plus internal module sub-DAGs) in docs/plan_dag.md,
+  V-model verification with near-perfect coverage and separate-tree O(n log n)
+  scaling benchmarks, wave-batched multi-agent execution, and a live
+  interactive browser viewer. Activate when designing a large software roadmap,
+  decomposing work into acyclic parallel waves, auditing structural and
+  semantic dependencies, establishing verification and scaling checks, tracking
+  active/verifying/verified/done state across workers, or running the live DAG
+  visualizer.
 ---
 
 # Nested Architectural Layers & Two-Level Development DAG Methodology
@@ -216,7 +218,59 @@ structural audit (Section 3.1) until `problems` is empty.
 
 ---
 
-## 4. Wave-Batched Multi-Agent Execution Discipline
+## 4. Rigorous Software Engineering, V-Model Verification & Scaling Discipline
+
+Structure architecture, implementation, and verification around rigorous
+software-engineering best practices, exemplified by the
+[V-model](https://en.wikipedia.org/wiki/V-model_(software_development)):
+
+### 4.1 V-Model Alignment (Tailored to the Project)
+
+Pair every specification and decomposition level on the left side of the V with
+its corresponding verification level on the right side:
+
+| Left Side (Decomposition & Design) | Right Side (Verification & Validation) |
+|---|---|
+| System requirements & architectural layer boundaries (`## Rings`) | Acceptance & layer-completion end-to-end validation |
+| Macro subsystem interfaces & dependency DAG (`## Items by level`) | Subsystem integration & contract verification |
+| Internal module architecture (`## Module sub-DAGs`) | Module-level correctness, completeness, and invariant tests |
+| Implementation & data-structure/algorithm design | Static analysis, coverage analysis, and separate-tree scaling benchmarks |
+
+**Tailor to the project, never apply rigidly:** Adapt the exact requirements
+artifacts, decomposition granularity, and verification levels to the specific
+project and the nature of what is being architected (for example, a real-time
+data service, an embedded device controller, a distributed storage engine, and
+a UI toolkit all share V-model rigor while choosing different concrete
+artifacts and test harnesses).
+
+### 4.2 Correctness, Completeness, and Near-Perfect Coverage
+
+- Require standard tests covering **both correctness and completeness**: normal
+  execution paths, boundary values, malformed or adversarial inputs, error and
+  recovery paths, state invariants, and regression cases for every fixed defect.
+- Target **near-perfect to perfect code coverage** across every source module
+  and architectural layer before marking any milestone `Verified:` or `Done:`.
+- Verify every invariant independently of the author's implementation
+  assumptions whenever a subsystem carries critical state or algorithmic
+  complexity.
+
+### 4.3 Separate-Tree `O(n log n)` Scaling Benchmarks (`1x -> 8x`)
+
+- Keep scaling benchmarks in a **separate testing tree**, cleanly isolated from
+  correctness unit tests and built/run under realistic optimized settings so
+  debug overhead never masks algorithmic complexity.
+- Measure **`1x -> 8x`** input sizes across both work/runtime and
+  memory/allocations as appropriate for each component.
+- Enforce a scaling ceiling of **`<= 9x`** for `1x -> 8x` growth as the
+  standard target, permitting **`<= 10.5x`** only in the most extraneous cases
+  where no better algorithm exists for the task.
+- This guarantees that every new module and architectural layer scales in
+  **`O(n log n)` and no worse**, catching accidental quadratic (`~64x`) or
+  worse regressions immediately before downstream layers build on top.
+
+---
+
+## 5. Wave-Batched Multi-Agent Execution Discipline
 
 Run work in clean inside-out waves drawn strictly from **`Ready`** macro items
 after completing the Section 3 dependency audit:
@@ -227,10 +281,11 @@ after completing the Section 3 dependency audit:
    conflict on it.
 2. **Never build on unverified code:** Downstream items stay unstarted until
    their prerequisites land as `Done:` on `main`.
-3. **Independent verification before landing:** Every completed item is audited
-   by a separate verifier (algorithmic soundness, edge cases, lint/format/doc,
-   tests, coverage, and scaling/performance checks) before transitioning to
-   `Verified:`.
+3. **Independent V-model verification before landing:** Every completed item is
+   audited by a separate verifier (algorithmic soundness, edge cases,
+   lint/format/doc, correctness and completeness tests targeting near-perfect
+   to perfect coverage, and separate-tree `1x -> 8x` scaling checks per
+   Section 4) before transitioning to `Verified:`.
 4. **Update `docs/plan_dag.md` on every transition:**
    - Worker starts -> `Active [worker]:` (and mark root sub-nodes `Active`).
    - Worker finishes -> `Verifying [auditor]:` (mark completed leaf sub-nodes
@@ -243,7 +298,7 @@ after completing the Section 3 dependency audit:
 
 ---
 
-## 5. Running and Validating the Live Visualizer
+## 6. Running and Validating the Live Visualizer
 
 Requires Node.js >= 22.6 (native TypeScript type stripping, zero build step).
 
