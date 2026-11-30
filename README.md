@@ -22,8 +22,9 @@ This tool and methodology were created as the live engineering progress tracker 
 - **Built-in Structural Validation & Mandatory Dependency Auditing:**
   - Automatically checks acyclicity, exact longest-path `Level` monotonicity, strict transitive reduction (zero redundant edges), valid parent/sub-node references, and `Done:` / `Verified:` status consistency on every load and live edit.
   - Pairs automated structural validation with [`SKILL.md`](SKILL.md)'s mandatory line-by-line semantic dependency audit so no downstream consumer ever bypasses an essential upstream prerequisite.
-- **V-Model Engineering, Near-Perfect Coverage & `O(n log n)` Scaling Discipline:**
+- **V-Model Engineering, Near-Perfect Coverage, `O(n log n)` Scaling & Merge-and-Seal Rule:**
   - Guides projects with [V-model](https://en.wikipedia.org/wiki/V-model_(software_development)) rigor tailored to what is being architected — pairing each decomposition level with matching verification, requiring correctness and completeness tests targeting near-perfect to perfect coverage, and enforcing separate-tree `1x -> 8x` scaling benchmarks (`<= 9x`, or `<= 10.5x` only in extraneous cases) so every layer scales in `O(n log n)` and no worse.
+  - Enforces a strict **Merge-and-Seal Rule**: code must pass both its full test suite and its separate-tree scaling benchmarks before it can be merged, and downstream DAG items may only depend on code that is already verified, merged, and sealed.
 - **Zero Build Step:** Runs directly on Node.js >= 22.6 using native TypeScript type stripping (`d3-dag` is the sole runtime dependency) and stores layout caches outside the target repository.
 
 ---

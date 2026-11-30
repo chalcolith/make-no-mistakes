@@ -268,6 +268,17 @@ artifacts and test harnesses).
   **`O(n log n)` and no worse**, catching accidental quadratic (`~64x`) or
   worse regressions immediately before downstream layers build on top.
 
+### 4.4 Merge-and-Seal Rule
+
+- **No merge without full verification:** Code MUST pass **both** its full
+  correctness/completeness test suite (with near-perfect to perfect coverage)
+  **and** its separate-tree `1x -> 8x` scaling benchmarks (`<= 9x`, or
+  `<= 10.5x` only in the most extraneous cases) **before it can be merged**.
+- **Build only on merged, sealed foundations:** Any new or downstream DAG item
+  may **only** depend on upstream code that has already passed full
+  verification, been merged, and is **sealed** as `Done:`. Never start or build
+  downstream layers on top of unverified or unmerged upstream code.
+
 ---
 
 ## 5. Wave-Batched Multi-Agent Execution Discipline
@@ -279,8 +290,10 @@ after completing the Section 3 dependency audit:
    directories/modules from the `Files` column. Keep `docs/plan_dag.md` owned
    by one steward (or the coordinator) during a wave so parallel workers never
    conflict on it.
-2. **Never build on unverified code:** Downstream items stay unstarted until
-   their prerequisites land as `Done:` on `main`.
+2. **Enforce the Merge-and-Seal Rule:** Never build downstream items on
+   unverified or unmerged code; downstream items stay unstarted until every
+   prerequisite has passed full tests and scaling benchmarks, been merged, and
+   is sealed as `Done:` on `main` (Section 4.4).
 3. **Independent V-model verification before landing:** Every completed item is
    audited by a separate verifier (algorithmic soundness, edge cases,
    lint/format/doc, correctness and completeness tests targeting near-perfect
