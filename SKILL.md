@@ -264,9 +264,12 @@ artifacts and test harnesses).
 - Enforce a scaling ceiling of **`<= 9x`** for `1x -> 8x` growth as the
   standard target, permitting **`<= 10.5x`** only in the most extraneous cases
   where no better algorithm exists for the task.
-- This guarantees that every new module and architectural layer scales in
-  **`O(n log n)` and no worse**, catching accidental quadratic (`~64x`) or
-  worse regressions immediately before downstream layers build on top.
+- **Why `O(n log n)` composes cleanly across layers:** Each new layer may
+  operate in `O(1)`, `O(n)`, or `O(n log n)`, but no worse — because composing
+  `O(n log n)` layers on top of sealed `O(n log n)` layers still yields an
+  overall system that scales in roughly `O(n log n)`, whereas even a single
+  worse-than-`O(n log n)` layer (such as a quadratic `~64x` bottleneck)
+  contaminates the asymptotic scaling of every layer built above it.
 
 ### 4.4 Merge-and-Seal Rule
 
