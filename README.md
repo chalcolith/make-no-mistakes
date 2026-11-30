@@ -1,12 +1,12 @@
-# zed-dev-dag
+# make-no-mistakes (MNM)
 
 Hierarchical task-structuring methodology, LLM agent skill, and live browser visualizer for complex multi-module software projects.
 
-`zed-dev-dag` organizes large engineering efforts upfront across **three planning levels** before implementation starts — strictly nested architectural layers/rings (`## Rings`), an audited goal-level milestone DAG (`## Items by level`), and fine-grained task/module sub-DAGs for **every** goal (`## Module sub-DAGs`, refined as code unfolds) — giving you real-time oversight as agents build, verify, and land each wave.
+`make-no-mistakes` organizes large engineering efforts upfront across **three planning levels** before implementation starts — strictly nested architectural layers/rings (`## Rings`), an audited goal-level milestone DAG (`## Items by level`), and fine-grained task/module sub-DAGs for **every** goal (`## Module sub-DAGs`, refined as code unfolds) — giving you real-time oversight as agents build, verify, and land each wave.
 
-This tool and methodology were created as the live engineering progress tracker for the development of the [Zed programming language](https://github.com/zedlanguage/zed), and are packaged here (`https://github.com/zedlanguage/zed-dev-dag`) as a standalone, project-agnostic viewer and reusable LLM skill.
+This tool and methodology were created as the live engineering progress tracker for the development of the [Zed programming language](https://github.com/zedlanguage/zed), and are packaged here (`https://github.com/zedlanguage/make-no-mistakes`) as a standalone, project-agnostic viewer and reusable LLM skill.
 
-<a href="assets/zed-dev-dag.png"><img src="assets/zed-dev-dag.png" width="100%" alt="Zed live nested architectural layers development DAG viewer" /></a>
+<a href="assets/make-no-mistakes.png"><img src="assets/make-no-mistakes.png" width="100%" alt="Zed live nested architectural layers development DAG viewer" /></a>
 
 ---
 
@@ -32,11 +32,11 @@ This tool and methodology were created as the live engineering progress tracker 
 
 ## Installation
 
-Clone the repository and run `./install.sh` to install the `zed-dev-dag` skill into **Claude Code**, **Codex**, and **Antigravity** and install the live viewer dependencies (`Node.js >= 22.6` required):
+Clone the repository and run `./install.sh` to install the `make-no-mistakes` skill into **Claude Code**, **Codex**, and **Antigravity** and install the live viewer dependencies (`Node.js >= 22.6` required):
 
 ```bash
-git clone https://github.com/zedlanguage/zed-dev-dag.git
-cd zed-dev-dag
+git clone https://github.com/zedlanguage/make-no-mistakes.git
+cd make-no-mistakes
 ./install.sh
 ```
 
@@ -44,9 +44,9 @@ By default, `./install.sh` runs `npm install` (when `node_modules` is not yet pr
 
 | Tool | Skill discovery directory |
 |---|---|
-| Claude Code | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/zed-dev-dag` |
-| Codex | `${CODEX_HOME:-$HOME/.codex}/skills/zed-dev-dag` |
-| Antigravity | `${GEMINI_HOME:-$HOME/.gemini}/skills/zed-dev-dag` |
+| Claude Code | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/make-no-mistakes` |
+| Codex | `${CODEX_HOME:-$HOME/.codex}/skills/make-no-mistakes` |
+| Antigravity | `${GEMINI_HOME:-$HOME/.gemini}/skills/make-no-mistakes` |
 
 ### Installer Options
 
@@ -89,7 +89,7 @@ To run detached in the background:
 setsid -f node src/server.ts \
   --plan /path/to/your-project/docs/plan_dag.md \
   --repo /path/to/your-project \
-  --port 4317 > /tmp/zed-dev-dag.log 2>&1
+  --port 4317 > /tmp/make-no-mistakes.log 2>&1
 ```
 
 ### CLI Options & Environment Variables
@@ -161,9 +161,9 @@ Workspace layout and CI checks sealed (`14/14` tests passing, `98.1%` lines, `1x
 
 ## Using as an LLM Agent Skill
 
-This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: zed-dev-dag`).
+This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: make-no-mistakes`).
 
-To install globally for Claude Code, Codex, and Antigravity, run `./install.sh` (see [Installation](#installation)). For a single repository, symlink or copy this directory into your workspace skills folder (for example `.agents/skills/zed-dev-dag/`). Any agent activating `zed-dev-dag` receives the complete nested architectural layers methodology, `plan_dag.md` schema (including `## Status` and `## Completion log`), mandatory structural and semantic dependency audit checklist, V-model verification and `O(n log n)` scaling discipline, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
+To install globally for Claude Code, Codex, and Antigravity, run `./install.sh` (see [Installation](#installation)). For a single repository, symlink or copy this directory into your workspace skills folder (for example `.agents/skills/make-no-mistakes/`). Any agent activating `make-no-mistakes` receives the complete nested architectural layers methodology, `plan_dag.md` schema (including `## Status` and `## Completion log`), mandatory structural and semantic dependency audit checklist, V-model verification and `O(n log n)` scaling discipline, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
 
 ---
 
