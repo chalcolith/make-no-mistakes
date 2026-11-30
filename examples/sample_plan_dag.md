@@ -58,3 +58,17 @@ Current wave: Wave 2 (R1 Core Storage & Query Engine)
 | R1-03 | snapshot | Done: MVCC sequence-number snapshot pin registry | none | `crates/atlas-query/src/snapshot.rs` |
 | R1-03 | merge-iter | Active [worker-query]: Heap-backed multi-source range iterator | snapshot | `crates/atlas-query/src/merge_iter.rs` |
 | R1-03 | api | Public get, scan, and batch-write engine facade | merge-iter | `crates/atlas-query/src/lib.rs` |
+
+## Completion log
+
+### R0-01 — 2026-11-27T17:20Z
+
+Repository layout, strict lint configuration, and CI verification checks sealed (`18/18` tests passing, `98.4%` line coverage, `1x -> 8x` build-check scaling `7.3x`). Resolved an intermittent relative-path mismatch between local runs and fresh checkouts.
+
+### R0-02 — 2026-11-28T14:45Z
+
+Binary framing, hardware-accelerated CRC32C checksums, and unsigned/zigzag LEB128 varint codecs complete (`64/64` tests passing, `97.9%` lines / `100%` functions, `1x -> 8x` scaling `7.82x` work / `8.04x` heap bytes). Caught and fixed a truncated-frame boundary bug where 10-byte varints overflowed without returning an explicit decode error.
+
+### R0-03 — 2026-11-29T19:10Z
+
+Append-only write-ahead log, sparse LSN block index, and torn-write crash recovery replay sealed (`92/92` tests passing, `96.8%` lines / `98.5%` functions, `1x -> 8x` replay scaling `8.11x` work / `7.95x` heap bytes). Fixed a partial-tail recovery corner case where a torn CRC header overlapped a segment boundary during sequential replay.

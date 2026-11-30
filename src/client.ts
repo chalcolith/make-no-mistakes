@@ -15,6 +15,8 @@ interface Node {
   id: string; level: number; title: string; cleanTitle: string; short: string;
   ring: string; owner: string; files: string[]; size: string; hard: boolean;
   needs: string[]; dependents: string[]; state: NodeState; ready: boolean;
+  completedAt: string | null; completionOrder: number | null;
+  completionMarkdown: string | null; completionHtml: string | null;
   subnodes: SubNode[]; subedges: SubEdge[];
 }
 interface RingSummary {
@@ -992,30 +994,97 @@ function renderStatusBox(s: State): void {
     statusBox.replaceChildren();
     return;
   }
-  const card = el("div", "status-card");
+  const card = el("div", "status-card md-content");
   card.innerHTML = html;
   statusBox.replaceChildren(el("h2", "", "Status"), card);
 }
 
+function compareCompleted(a: Node, b: Node): number {
+  const ta = a.completedAt ? Date.parse(a.completedAt) : NaN;
+  const tb = b.completedAt ? Date.parse(b.completedAt) : NaN;
+  const aHas = Number.isFinite(ta);
+  const bHas = Number.isFinite(tb);
+  if (aHas && bHas && ta !== tb) return tb - ta;
+  if (aHas !== bHas) return aHas ? -1 : 1;
+  if (a.completionOrder !== null && b.completionOrder !== null && a.completionOrder !== b.completionOrder) {
+    return b.completionOrder - a.completionOrder;
+  }
+  if ((a.completionOrder !== null) !== (b.completionOrder !== null)) {
+    return a.completionOrder !== null ? -1 : 1;
+  }
+  if (a.level !== b.level) return b.level - a.level;
+  return b.id.localeCompare(a.id, undefined, { numeric: true });
+}
+
+function formatCompletedAt(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
 function renderLiveQueue(s: State): void {
+  const prevScroll = queueBox.scrollTop;
   queueBox.replaceChildren(el("h2", "", "Live queue"));
+  const completed = s.nodes.filter((n) => n.state === "done").sort(compareCompleted);
   const sections: [string, string, Node[]][] = [
     ["Active now", "active", s.nodes.filter((n) => n.state === "active")],
     ["Under verification", "verifying", s.nodes.filter((n) => n.state === "verifying")],
     ["Verified (queued to land)", "verified", s.nodes.filter((n) => n.state === "verified")],
     ["Ready next", "ready", s.nodes.filter((n) => n.ready)],
     ["Blocked", "blocked", s.nodes.filter((n) => n.state === "blocked")],
-    ["Completed", "done", s.nodes.filter((n) => n.state === "done")],
+    ["Completed", "done", completed],
   ];
   for (const [heading, cls, items] of sections) {
     if (items.length === 0) continue;
     queueBox.append(el("div", `queue-head ${cls}`, `${heading} (${items.length})`));
     for (const n of items) {
-      const row = el("button", `queue-item ${cls}${n.id === selected && !selectedSub ? " selected" : ""}`);
+      const isSelected = n.id === selected && !selectedSub;
+      if (cls === "done") {
+        const card = el("article", `queue-item done${isSelected ? " selected" : ""}`);
+        card.setAttribute("role", "button");
+        card.tabIndex = 0;
+        const topLine = el("div", "queue-top");
+        topLine.append(el("b", "", n.id));
+        if (n.completedAt) {
+          const ts = el("span", "queue-time", formatCompletedAt(n.completedAt));
+          ts.title = n.completedAt;
+          topLine.append(ts);
+        }
+        topLine.append(el("span", "queue-lvl", `L${n.level}`));
+        card.append(topLine, el("div", "queue-desc", n.cleanTitle || n.short));
+        if (n.completionHtml) {
+          const note = el("div", "queue-completion md-content");
+          note.innerHTML = n.completionHtml;
+          card.append(note);
+        }
+        const activate = () => {
+          select(n.id);
+          fit([n.id, ...n.needs, ...n.dependents], 1.0);
+        };
+        card.addEventListener("click", (ev) => {
+          const target = ev.target as HTMLElement | null;
+          if (target?.closest("a")) return;
+          if (window.getSelection()?.toString()) return;
+          activate();
+        });
+        card.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            activate();
+          }
+        });
+        queueBox.append(card);
+        continue;
+      }
+
+      const row = el("button", `queue-item ${cls}${isSelected ? " selected" : ""}`);
       row.type = "button";
       const topLine = el("div", "queue-top");
       topLine.append(el("b", "", n.id));
-      if (n.owner && n.state !== "verified" && n.state !== "done") {
+      if (n.owner && n.state !== "verified") {
         topLine.append(el("span", "queue-owner", `@${n.owner}`));
       }
       topLine.append(el("span", "queue-lvl", `L${n.level}`));
@@ -1027,6 +1096,7 @@ function renderLiveQueue(s: State): void {
       queueBox.append(row);
     }
   }
+  queueBox.scrollTop = prevScroll;
 }
 
 function render(s: State): void {
@@ -1141,11 +1211,22 @@ function makeSubJumpChip(parentId: string, sn: SubNode): HTMLButtonElement {
   return b;
 }
 
+function makeDetailCloseBtn(): HTMLButtonElement {
+  const closeBtn = el("button", "detail-close", "×");
+  closeBtn.type = "button";
+  closeBtn.title = "Close inspector";
+  closeBtn.setAttribute("aria-label", "Close inspector");
+  closeBtn.addEventListener("click", () => select(null));
+  return closeBtn;
+}
+
 function showProblems(): void {
   if (!current || current.problems.length === 0) return;
   selected = null;
   selectedSub = null;
-  detail.replaceChildren(el("h2", "", `Validation problems (${current.problems.length})`));
+  const heading = el("div", "detail-head");
+  heading.append(el("h2", "", `Validation problems (${current.problems.length})`), makeDetailCloseBtn());
+  detail.replaceChildren(heading);
   for (const p of current.problems) detail.append(el("div", "problem-item", p));
 }
 
@@ -1164,7 +1245,7 @@ function showSubDetail(parentId: string, subId: string): void {
   backBtn.addEventListener("click", () => select(parent.id));
   heading.append(backBtn, el("h2", "", sn.id));
   const stKey = effectiveStatus(sn);
-  heading.append(el("span", `chip ${stKey}`, STATE_LABELS[stKey] ?? stKey));
+  heading.append(el("span", `chip ${stKey}`, STATE_LABELS[stKey] ?? stKey), makeDetailCloseBtn());
 
   detail.replaceChildren(heading, el("p", "detail-title", sn.cleanTitle || sn.title));
 
@@ -1232,7 +1313,7 @@ function showDetail(id: string): void {
     heading.append(el("span", "ring-tag", rInfo ? `${rInfo.id} · ${rInfo.name}` : n.ring));
   }
   const stKey = effectiveStatus(n);
-  heading.append(el("span", `chip ${stKey}`, STATE_LABELS[stKey] ?? stKey));
+  heading.append(el("span", `chip ${stKey}`, STATE_LABELS[stKey] ?? stKey), makeDetailCloseBtn());
 
   detail.replaceChildren(heading, el("p", "detail-title", n.cleanTitle || n.title));
 
@@ -1242,6 +1323,24 @@ function showDetail(id: string): void {
   stat(facts, "owner", n.state === "verified" ? "queued to land" : n.owner ? `@${n.owner}` : "none");
   stat(facts, "hard", n.hard ? "yes" : "no", n.hard ? "bad" : "");
   detail.append(facts);
+
+  if (n.completedAt || n.completionHtml) {
+    const cRow = el("div", "detail-group");
+    const cHead = el("div", "detail-completion-head");
+    cHead.append(el("span", "group-label", "Completion update:"));
+    if (n.completedAt) {
+      const ts = el("span", "queue-time", formatCompletedAt(n.completedAt));
+      ts.title = n.completedAt;
+      cHead.append(ts);
+    }
+    cRow.append(cHead);
+    if (n.completionHtml) {
+      const body = el("div", "detail-completion md-content");
+      body.innerHTML = n.completionHtml;
+      cRow.append(body);
+    }
+    detail.append(cRow);
+  }
 
   if (n.files.length > 0) {
     const fRow = el("div", "detail-group");

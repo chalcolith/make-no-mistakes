@@ -17,7 +17,7 @@ This tool and methodology were created as the live engineering progress tracker 
   - **Audited Macro Milestone DAG (`## Items by level`):** Express milestones as a strictly acyclic, transitively reduced dependency graph with exact longest-path levels and disjoint file-ownership boundaries so parallel workers never collide.
   - **Nested Module Sub-DAGs (`## Module sub-DAGs`):** Decompose each macro milestone into its internal source-module dependency graph inside its parent box, evolving alongside the implementation to reflect real code architecture rather than static upfront guesses (switchable on the fly via `Sub-DAGs: On / Compact`).
 - **Real-Time Oversight as Implementation Unfolds:**
-  - **Live Status Box (`## Status`):** Renders an optional `## Status` Markdown section (supporting general Markdown and `###`–`######` sub-headings, safely converted to HTML) directly above **Live queue**, updated live as focus shifts.
+  - **Live Status Box (`## Status`) & Reverse-Chronological Completion Log (`## Completion log`):** Renders an optional `## Status` Markdown section directly above **Live queue**, and displays timestamped completion status updates (tests written/passing, coverage, `1x -> 8x` scaling factors, and issues solved) inside vertically expanding **Completed** cards sorted newest-first, plus a content-hugging detail inspector when any item is selected.
   - **Live Execution State Tracking:** Watch in real time what agents are actively building (`Active [worker]`), what is currently under independent review (`Verifying [auditor]`), what has passed verification and is queued to land (`Verified`, with no stale owner pill), what is automatically unblocked next (`Ready`), what is committed (`Done`), and what is `Waiting`, `Deferred`, or `Blocked`.
   - **Live Reload & Dependency Cones:** Watches `plan_dag.md` via `fs.watch` plus a 2-second mtime fallback and SSE push. Hover or click any macro milestone or internal module to trace its full upstream prerequisites and downstream dependents, inspect owned files and statuses, filter by ring or state, or search across IDs, modules, owners, and paths.
 - **Built-in Structural Validation & Mandatory Dependency Auditing:**
@@ -107,6 +107,12 @@ Current wave: Wave 2 (R1 Core Engine)
 |---|---|---|---|---|
 | R1-01 | memtable | Done: Ordered memtable | none | `modules/storage/memtable` |
 | R1-01 | reader | Verified: Block reader | memtable | `modules/storage/reader` |
+
+## Completion log
+
+### R0-01 — 2026-11-28T18:00Z
+
+Workspace layout and CI checks sealed (`14/14` tests passing, `98.1%` lines, `1x -> 8x` scaling `7.6x`). Fixed non-deterministic path ordering in clean checkouts.
 ```
 
 ---

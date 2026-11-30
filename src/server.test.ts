@@ -109,6 +109,10 @@ describe("HTTP + SSE server integration", () => {
           id: string;
           ring: string;
           needs: string[];
+          completedAt: string | null;
+          completionOrder: number | null;
+          completionMarkdown: string | null;
+          completionHtml: string | null;
           subnodes: { id: string }[];
           subedges: { from: string; to: string }[];
         }[];
@@ -122,6 +126,13 @@ describe("HTTP + SSE server integration", () => {
       assert.equal(state.summary.subdagParents, 5);
       assert.equal(state.summary.subnodeTotal, 16);
       assert.equal(state.machine.head, null);
+
+      const r003 = state.nodes.find((n) => n.id === "R0-03");
+      assert.ok(r003);
+      assert.equal(r003.completedAt, "2026-11-29T19:10:00Z");
+      assert.equal(r003.completionOrder, 2);
+      assert.ok(r003.completionMarkdown?.includes("92/92"));
+      assert.ok(r003.completionHtml?.includes("<code>92/92</code>"));
 
       // POST /api/layout for compound and compact modes.
       const buildGraph = (compound: boolean): Graph => ({
@@ -210,15 +221,33 @@ describe("HTTP + SSE server integration", () => {
       sseController.abort();
       assert.ok(buf.includes("data: change"), `expected SSE change event, got: ${buf}`);
 
-      // Removing ## Status cleanly returns null status fields in /api/state.
-      const withoutStatus = sampleMd.replace(/## Status[\s\S]*?(?=## Rings)/, "");
-      writeFileSync(planCopy, withoutStatus, "utf8");
-      const noStatusState = (await (await fetch(`${base}/api/state`)).json()) as {
+      // Removing ## Status and ## Completion log cleanly returns null fields in /api/state.
+      const withoutExtras = sampleMd
+        .replace(/## Status[\s\S]*?(?=## Rings)/, "")
+        .replace(/## Completion log[\s\S]*$/, "");
+      writeFileSync(planCopy, withoutExtras, "utf8");
+      const minimalState = (await (await fetch(`${base}/api/state`)).json()) as {
         statusMarkdown: string | null;
         statusHtml: string | null;
+        nodes: {
+          id: string;
+          completedAt: string | null;
+          completionOrder: number | null;
+          completionMarkdown: string | null;
+          completionHtml: string | null;
+        }[];
       };
-      assert.equal(noStatusState.statusMarkdown, null);
-      assert.equal(noStatusState.statusHtml, null);
+      assert.equal(minimalState.statusMarkdown, null);
+      assert.equal(minimalState.statusHtml, null);
+      assert.ok(
+        minimalState.nodes.every(
+          (n) =>
+            n.completedAt === null &&
+            n.completionOrder === null &&
+            n.completionMarkdown === null &&
+            n.completionHtml === null,
+        ),
+      );
     } finally {
       await app.close();
       rmSync(dir, { recursive: true, force: true });

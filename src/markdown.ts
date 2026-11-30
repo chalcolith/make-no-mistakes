@@ -1,8 +1,9 @@
-// Safe, dependency-free Markdown-to-HTML renderer for the `## Status` panel.
-// Allows general Markdown (paragraphs, ###-###### headings, emphasis,
-// strikethrough, inline & fenced code, lists, blockquotes, GFM tables, safe
-// links, horizontal rules) while strictly escaping all raw HTML and disallowing
-// document-level `#` / `##` headings and unsafe URL schemes.
+// Safe, dependency-free Markdown-to-HTML renderer for `## Status` and
+// `## Completion log` panels. Allows general Markdown (paragraphs, nested
+// sub-headings, emphasis, strikethrough, inline & fenced code, lists,
+// blockquotes, GFM tables, safe links, horizontal rules) while strictly
+// escaping all raw HTML and disallowing unsafe URL schemes and headings above
+// the section's allowed minimum level.
 
 export function escapeHtml(s: string): string {
   return s
@@ -167,16 +168,24 @@ export function renderInline(raw: string): string {
 }
 
 const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})([^\n]*)$/;
-const SUB_HEADING = /^(#{3,6})\s+(.+?)\s*#*\s*$/;
+const HEADING_LINE = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const HR_LINE = /^\s*(?:-\s*){3,}$|^\s*(?:\*\s*){3,}$|^\s*(?:_\s*){3,}$/;
 const UL_ITEM = /^(\s*)([-*+])\s+(.*)$/;
 const OL_ITEM = /^(\s*)(\d+)[.)]\s+(.*)$/;
 
-function isBlockStart(lines: string[], idx: number): boolean {
+function matchAllowedHeading(line: string, minHeadingLevel: number): { level: number; text: string } | null {
+  const m = HEADING_LINE.exec(line);
+  if (!m) return null;
+  const level = m[1].length;
+  if (level < minHeadingLevel || level > 6) return null;
+  return { level, text: m[2] };
+}
+
+function isBlockStart(lines: string[], idx: number, minHeadingLevel: number): boolean {
   const line = lines[idx];
   if (line.trim() === "") return true;
   if (FENCE_OPEN.test(line)) return true;
-  if (SUB_HEADING.test(line)) return true;
+  if (matchAllowedHeading(line, minHeadingLevel) !== null) return true;
   if (HR_LINE.test(line)) return true;
   if (/^\s*>/.test(line)) return true;
   if (UL_ITEM.test(line) || OL_ITEM.test(line)) return true;
@@ -248,7 +257,7 @@ function renderList(
   return { html: `<${tag}>${items.join("")}</${tag}>`, next: i };
 }
 
-export function renderStatusMarkdown(markdown: string): string {
+export function renderMarkdown(markdown: string, minHeadingLevel = 3): string {
   const normalized = markdown.replaceAll("\r\n", "\n").trim();
   if (normalized === "") return "";
   const lines = normalized.split("\n");
@@ -285,11 +294,10 @@ export function renderStatusMarkdown(markdown: string): string {
       continue;
     }
 
-    // Allowed sub-headings (### through ###### only; # and ## are never turned into headings).
-    const headM = SUB_HEADING.exec(line);
+    // Allowed sub-headings (minHeadingLevel through ###### only).
+    const headM = matchAllowedHeading(line, minHeadingLevel);
     if (headM) {
-      const lvl = headM[1].length;
-      blocks.push(`<h${lvl}>${renderInline(headM[2])}</h${lvl}>`);
+      blocks.push(`<h${headM.level}>${renderInline(headM.text)}</h${headM.level}>`);
       i++;
       continue;
     }
@@ -308,7 +316,7 @@ export function renderStatusMarkdown(markdown: string): string {
         quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
         i++;
       }
-      blocks.push(`<blockquote>${renderStatusMarkdown(quoteLines.join("\n"))}</blockquote>`);
+      blocks.push(`<blockquote>${renderMarkdown(quoteLines.join("\n"), minHeadingLevel)}</blockquote>`);
       continue;
     }
 
@@ -354,7 +362,7 @@ export function renderStatusMarkdown(markdown: string): string {
     // Paragraph.
     const paraLines: string[] = [line];
     i++;
-    while (i < lines.length && !isBlockStart(lines, i)) {
+    while (i < lines.length && !isBlockStart(lines, i, minHeadingLevel)) {
       paraLines.push(lines[i]);
       i++;
     }
@@ -369,4 +377,12 @@ export function renderStatusMarkdown(markdown: string): string {
   }
 
   return blocks.join("\n");
+}
+
+export function renderStatusMarkdown(markdown: string): string {
+  return renderMarkdown(markdown, 3);
+}
+
+export function renderCompletionMarkdown(markdown: string): string {
+  return renderMarkdown(markdown, 4);
 }

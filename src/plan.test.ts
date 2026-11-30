@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
   buildPlanState,
+  compareCompletedNodes,
+  parseCompletionLog,
+  parseCompletionTimestamp,
   parsePlan,
   parseRings,
   parseStatusSection,
@@ -14,6 +17,7 @@ import {
   parseWaveHint,
   ringOf,
   shortLabel,
+  sortCompletedNodes,
   splitUnescapedPipes,
 } from "./plan.ts";
 
@@ -183,8 +187,139 @@ echo ok
     assert.ok(verified);
     assert.equal(verified.state, "verified");
     assert.equal(verified.owner, "");
+    assert.equal(verified.completedAt, null);
+    assert.equal(verified.completionOrder, null);
+    assert.equal(verified.completionMarkdown, null);
+    assert.equal(verified.completionHtml, null);
     assert.equal(verified.subnodes.length, 4);
     assert.ok(verified.subnodes.every((s) => (s.state === "done" || s.state === "verified") && s.owner === ""));
+
+    const doneNodes = sortCompletedNodes(state.nodes.filter((n) => n.state === "done"));
+    assert.deepEqual(
+      doneNodes.map((n) => n.id),
+      ["R0-03", "R0-02", "R0-01"],
+    );
+    assert.equal(doneNodes[0].completedAt, "2026-11-29T19:10:00Z");
+    assert.equal(doneNodes[0].completionOrder, 2);
+    assert.ok(doneNodes[0].completionHtml?.includes("92/92"));
+  });
+
+  it("parses completion timestamps strictly and supports all ## Completion log heading separators and code fences", () => {
+    assert.equal(parseCompletionTimestamp("2026-11-30T00:47Z")?.iso, "2026-11-30T00:47:00Z");
+    assert.equal(parseCompletionTimestamp("2026-11-30 00:47")?.iso, "2026-11-30T00:47:00Z");
+    assert.equal(parseCompletionTimestamp("2026-11-30 00:47:19 UTC")?.iso, "2026-11-30T00:47:19Z");
+    assert.equal(parseCompletionTimestamp("2026-11-30T00:47:19-07:00")?.iso, "2026-11-30T07:47:19Z");
+    assert.equal(parseCompletionTimestamp("2026-11-30T00:47:19+0200")?.iso, "2026-11-29T22:47:19Z");
+    assert.equal(parseCompletionTimestamp("2026-11-30")?.iso, "2026-11-30");
+    assert.equal(parseCompletionTimestamp("2026-02-30T12:00Z"), null);
+    assert.equal(parseCompletionTimestamp("2026-11-30T25:00Z"), null);
+    assert.equal(parseCompletionTimestamp("not-a-timestamp"), null);
+
+    const md = `# Log Test
+
+## Completion log
+
+### R0-01 — 2026-11-28T10:00Z
+First entry with **bold** metrics.
+
+\`\`\`bash
+# comment inside fence
+## heading inside fence
+### fake entry inside fence
+echo ok
+\`\`\`
+
+### R0-02 -- 2026-11-28 14:30
+Second entry.
+
+### R0-03 - 2026-11-29T08:15:30-07:00
+Third entry with offset.
+
+### R0-04 | 2026-11-29
+Date-only entry.
+
+### \`R0-05\` (2026-11-30T01:05Z)
+Parenthesized timestamp.
+
+### R0-06
+Untimestamped entry with \`code\` and <script>xss</script>.
+
+## Notes
+Trailing section ignored.
+`;
+    const entries = parseCompletionLog(md);
+    assert.equal(entries.length, 6);
+    assert.equal(entries[0].id, "R0-01");
+    assert.equal(entries[0].completedAt, "2026-11-28T10:00:00Z");
+    assert.ok(entries[0].markdown?.includes("### fake entry inside fence"));
+    assert.equal(entries[1].id, "R0-02");
+    assert.equal(entries[1].completedAt, "2026-11-28T14:30:00Z");
+    assert.equal(entries[2].id, "R0-03");
+    assert.equal(entries[2].completedAt, "2026-11-29T15:15:30Z");
+    assert.equal(entries[3].id, "R0-04");
+    assert.equal(entries[3].completedAt, "2026-11-29");
+    assert.equal(entries[4].id, "R0-05");
+    assert.equal(entries[4].completedAt, "2026-11-30T01:05:00Z");
+    assert.equal(entries[5].id, "R0-06");
+    assert.equal(entries[5].completedAt, null);
+    assert.equal(entries[5].invalidTimestamp, false);
+    assert.equal(entries[5].order, 5);
+  });
+
+  it("sorts completed items in reverse chronological order and validates completion log problems", () => {
+    const md = `# Sort Test
+
+## Items by level
+| Level | Id | Title | Size | Hard | Needs | Files |
+|---|---|---|---|---|---|---|
+| 0 | R0-01 | Done: First | S | no | none | a |
+| 1 | R0-02 | Done: Second | S | no | R0-01 | b |
+| 1 | R0-03 | Done: Third | S | no | R0-01 | c |
+| 1 | R0-04 | Done: Fourth | S | no | R0-01 | d |
+| 2 | R1-01 | Done: Fifth | S | no | R0-02 | e |
+| 2 | R1-02 | Done: Sixth | S | no | R0-02 | f |
+
+## Completion log
+
+### R0-01 — 2026-11-28T12:00Z
+Oldest timestamped.
+
+### R0-02 — 2026-11-29T12:00Z
+Tied timestamp, earlier log entry.
+
+### R0-03 — 2026-11-29T12:00Z
+Tied timestamp, later log entry with <img src=x onerror=1>.
+
+### R0-04
+Untimestamped but logged.
+
+### R0-01 — 2026-11-30T00:00Z
+Duplicate entry should be flagged.
+
+### GHOST — 2026-11-30T00:00Z
+Unknown item should be flagged.
+
+### R1-01 — not-a-date
+Invalid timestamp should be flagged.
+`;
+    const state = buildPlanState(md);
+    assert.ok(state.problems.some((p) => p.includes("COMPLETION LOG DUPLICATE ID: R0-01")));
+    assert.ok(state.problems.some((p) => p.includes("COMPLETION LOG UNKNOWN ID: GHOST")));
+    assert.ok(state.problems.some((p) => p.includes("COMPLETION LOG INVALID TIMESTAMP: R1-01")));
+
+    // Timestamped newest first (R0-03 before R0-02 on tie via higher completionOrder, then R0-01),
+    // then untimestamped logged entries in reverse log order (R1-01 order 6 before R0-04 order 3),
+    // then unlogged items (R1-02).
+    const sorted = sortCompletedNodes(state.nodes);
+    assert.deepEqual(
+      sorted.map((n) => n.id),
+      ["R0-03", "R0-02", "R0-01", "R1-01", "R0-04", "R1-02"],
+    );
+    assert.ok(compareCompletedNodes(sorted[0], sorted[1]) < 0);
+
+    const r003 = state.nodes.find((n) => n.id === "R0-03")!;
+    assert.equal(r003.completionHtml?.includes("<img"), false);
+    assert.ok(r003.completionHtml?.includes("&lt;img"));
   });
 
   it("computes ready state accurately for macro and sub-DAG nodes", () => {

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { escapeHtml, renderInline, renderStatusMarkdown, sanitizeUrl } from "./markdown.ts";
+import {
+  escapeHtml,
+  renderCompletionMarkdown,
+  renderInline,
+  renderStatusMarkdown,
+  sanitizeUrl,
+} from "./markdown.ts";
 
 describe("markdown escaping and URL sanitization", () => {
   it("escapes all raw HTML characters", () => {
@@ -107,5 +113,24 @@ echo "<hi>"
     assert.equal(html.includes("javascript:"), false);
     assert.ok(html.includes("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"));
     assert.ok(html.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+  });
+
+  it("renderCompletionMarkdown restricts headings to ####-###### and escapes XSS", () => {
+    const md = `# Not H1
+## Not H2
+### Not H3
+#### Real H4
+##### Real H5
+
+Passed **64/64** tests (\`8.1x\` at 8x) with <script>bad()</script> and [x](javascript:alert(1)).`;
+    const html = renderCompletionMarkdown(md);
+    assert.equal(html.includes("<h1"), false);
+    assert.equal(html.includes("<h2"), false);
+    assert.equal(html.includes("<h3"), false);
+    assert.ok(html.includes("<h4>Real H4</h4>"));
+    assert.ok(html.includes("<h5>Real H5</h5>"));
+    assert.ok(html.includes("<strong>64/64</strong>"));
+    assert.equal(html.includes("<script>"), false);
+    assert.equal(html.includes("javascript:"), false);
   });
 });

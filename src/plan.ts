@@ -1,7 +1,8 @@
 // Pure parser, validator, and summarizer for two-level plan_dag.md files
-// (macro DAG + optional ring/phase table + optional ## Status + nested module sub-DAGs).
+// (macro DAG + optional ring/phase table + optional ## Status +
+// nested module sub-DAGs + optional ## Completion log).
 
-import { renderStatusMarkdown } from "./markdown.ts";
+import { renderCompletionMarkdown, renderStatusMarkdown } from "./markdown.ts";
 
 export type NodeState =
   | "unstarted"
@@ -33,6 +34,15 @@ export interface SubPlanRow {
   title: string;
   needs: string[];
   files: string[];
+}
+
+export interface CompletionLogEntry {
+  id: string;
+  completedAt: string | null;
+  rawTimestamp: string | null;
+  invalidTimestamp: boolean;
+  order: number;
+  markdown: string | null;
 }
 
 export interface ViewSubNode {
@@ -69,6 +79,10 @@ export interface ViewNode {
   dependents: string[];
   state: NodeState;
   ready: boolean;
+  completedAt: string | null;
+  completionOrder: number | null;
+  completionMarkdown: string | null;
+  completionHtml: string | null;
   subnodes: ViewSubNode[];
   subedges: SubEdge[];
 }
@@ -204,6 +218,213 @@ export function parseStatusSection(markdown: string): string | null {
 
   const trimmed = body.join("\n").trim();
   return trimmed === "" ? null : trimmed;
+}
+
+const TIMESTAMP_RE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?\s*(Z|UTC|[+-]\d{2}:?\d{2})?)?$/i;
+
+// Parses an ISO-like date or UTC/offset timestamp strictly, rejecting invalid
+// calendar dates (such as Feb 30) and returning a canonical ISO string + epoch ms.
+export function parseCompletionTimestamp(raw: string): { iso: string; ms: number } | null {
+  let s = raw.trim();
+  if (s.startsWith("`") && s.endsWith("`") && s.length >= 2) s = s.slice(1, -1).trim();
+  const m = TIMESTAMP_RE.exec(s);
+  if (!m) return null;
+
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dateProbe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dateProbe.getUTCFullYear() !== year ||
+    dateProbe.getUTCMonth() !== month - 1 ||
+    dateProbe.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  if (m[4] === undefined) {
+    return { iso: `${m[1]}-${m[2]}-${m[3]}`, ms: Date.UTC(year, month - 1, day) };
+  }
+
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = m[6] !== undefined ? Number(m[6]) : 0;
+  if (hour > 23 || minute > 59 || second > 59) return null;
+
+  const msPart = m[7] !== undefined ? `.${m[7].padEnd(3, "0")}` : "";
+  const tzRaw = (m[8] ?? "").trim().toUpperCase();
+  let tz = "Z";
+  if (tzRaw !== "" && tzRaw !== "Z" && tzRaw !== "UTC") {
+    const compact = /^[+-]\d{4}$/.test(tzRaw);
+    const tzNorm = compact ? `${tzRaw.slice(0, 3)}:${tzRaw.slice(3)}` : tzRaw;
+    const offH = Number(tzNorm.slice(1, 3));
+    const offM = Number(tzNorm.slice(4, 6));
+    if (offH > 23 || offM > 59) return null;
+    tz = tzNorm;
+  }
+
+  const isoInput = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${String(second).padStart(2, "0")}${msPart}${tz}`;
+  const ms = Date.parse(isoInput);
+  if (!Number.isFinite(ms)) return null;
+  return { iso: new Date(ms).toISOString().replace(/\.000Z$/, "Z"), ms };
+}
+
+function stripBackticks(token: string): string {
+  const t = token.trim();
+  return t.startsWith("`") && t.endsWith("`") && t.length >= 2 ? t.slice(1, -1).trim() : t;
+}
+
+function parseCompletionHeader(rawHeader: string): { id: string; rawTimestamp: string | null } | null {
+  const cleaned = rawHeader.trim().replace(/\s+#+\s*$/, "").trim();
+  if (cleaned === "") return null;
+
+  const parenM = /^(`?[^\s`]+`?)\s*\(([^)]+)\)\s*$/.exec(cleaned);
+  if (parenM) {
+    return { id: stripBackticks(parenM[1]), rawTimestamp: parenM[2].trim() };
+  }
+
+  const spacedSepM = /^(`?[^\s`]+`?)\s+(?:—|–|--|-|\|)\s+(.+)$/.exec(cleaned);
+  if (spacedSepM) {
+    return { id: stripBackticks(spacedSepM[1]), rawTimestamp: spacedSepM[2].trim() };
+  }
+
+  const tightSepM = /^(`?[^\s`—–|]+`?)\s*(?:—|–|\|)\s*(.+)$/.exec(cleaned);
+  if (tightSepM) {
+    return { id: stripBackticks(tightSepM[1]), rawTimestamp: tightSepM[2].trim() };
+  }
+
+  const bareM = /^(`?[^\s`]+`?)$/.exec(cleaned);
+  if (bareM) {
+    return { id: stripBackticks(bareM[1]), rawTimestamp: null };
+  }
+
+  const spaceM = /^(`?[^\s`]+`?)\s+(.+)$/.exec(cleaned);
+  if (spaceM) {
+    return { id: stripBackticks(spaceM[1]), rawTimestamp: spaceM[2].trim() };
+  }
+
+  return null;
+}
+
+// Parses an optional top-level `## Completion log` section containing
+// `### <Id>` or `### <Id> — <ISO timestamp>` entries. Terminates on any `# `
+// or `## ` heading outside a fenced code block; ignores hashes inside fences.
+export function parseCompletionLog(markdown: string): CompletionLogEntry[] {
+  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
+  let fenceChar = "";
+  let fenceLen = 0;
+  let start = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (fenceChar !== "") {
+      const closeM = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+      if (closeM && closeM[1][0] === fenceChar && closeM[1].length >= fenceLen) {
+        fenceChar = "";
+        fenceLen = 0;
+      }
+      continue;
+    }
+    const openM = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (openM) {
+      fenceChar = openM[1][0];
+      fenceLen = openM[1].length;
+      continue;
+    }
+    if (/^##\s+Completion\s+log\s*$/i.test(line)) {
+      start = i + 1;
+      break;
+    }
+  }
+  if (start < 0) return [];
+
+  const entries: CompletionLogEntry[] = [];
+  let cur: { id: string; rawTimestamp: string | null; body: string[] } | null = null;
+  fenceChar = "";
+  fenceLen = 0;
+
+  const flush = () => {
+    if (!cur) return;
+    const trimmedBody = cur.body.join("\n").trim();
+    const parsedTs = cur.rawTimestamp !== null ? parseCompletionTimestamp(cur.rawTimestamp) : null;
+    entries.push({
+      id: cur.id,
+      completedAt: parsedTs ? parsedTs.iso : null,
+      rawTimestamp: cur.rawTimestamp,
+      invalidTimestamp: cur.rawTimestamp !== null && parsedTs === null,
+      order: entries.length,
+      markdown: trimmedBody === "" ? null : trimmedBody,
+    });
+    cur = null;
+  };
+
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i];
+    if (fenceChar !== "") {
+      if (cur) cur.body.push(line);
+      const closeM = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+      if (closeM && closeM[1][0] === fenceChar && closeM[1].length >= fenceLen) {
+        fenceChar = "";
+        fenceLen = 0;
+      }
+      continue;
+    }
+    const openM = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (openM) {
+      fenceChar = openM[1][0];
+      fenceLen = openM[1].length;
+      if (cur) cur.body.push(line);
+      continue;
+    }
+    if (/^#{1,2}(?:\s|$)/.test(line)) break;
+    const h3 = /^###\s+(.+)$/.exec(line);
+    if (h3) {
+      flush();
+      const hdr = parseCompletionHeader(h3[1]);
+      if (hdr && hdr.id !== "") {
+        cur = { id: hdr.id, rawTimestamp: hdr.rawTimestamp, body: [] };
+      }
+      continue;
+    }
+    if (cur) cur.body.push(line);
+  }
+  flush();
+  return entries;
+}
+
+// Reverse-chronological comparator for Completed items:
+// 1. Valid `completedAt` timestamps descending (newest first), ahead of untimestamped items;
+// 2. Later entries in `## Completion log` (`completionOrder` descending), ahead of unlogged items;
+// 3. Higher DAG `level` first;
+// 4. Deterministic natural reverse ID tie-breaker.
+export function compareCompletedNodes(
+  a: Pick<ViewNode, "id" | "level" | "completedAt" | "completionOrder">,
+  b: Pick<ViewNode, "id" | "level" | "completedAt" | "completionOrder">,
+): number {
+  const ta = a.completedAt !== null ? Date.parse(a.completedAt) : NaN;
+  const tb = b.completedAt !== null ? Date.parse(b.completedAt) : NaN;
+  const aHas = Number.isFinite(ta);
+  const bHas = Number.isFinite(tb);
+  if (aHas && bHas && ta !== tb) return tb - ta;
+  if (aHas !== bHas) return aHas ? -1 : 1;
+
+  if (a.completionOrder !== null && b.completionOrder !== null && a.completionOrder !== b.completionOrder) {
+    return b.completionOrder - a.completionOrder;
+  }
+  if ((a.completionOrder !== null) !== (b.completionOrder !== null)) {
+    return a.completionOrder !== null ? -1 : 1;
+  }
+
+  if (a.level !== b.level) return b.level - a.level;
+  return b.id.localeCompare(a.id, undefined, { numeric: true });
+}
+
+export function sortCompletedNodes<T extends Pick<ViewNode, "id" | "level" | "completedAt" | "completionOrder">>(
+  nodes: readonly T[],
+): T[] {
+  return [...nodes].sort(compareCompletedNodes);
 }
 
 export function parseTitleStatus(title: string): {
@@ -419,6 +640,7 @@ export function buildPlanState(markdown: string, titleOverride = ""): PlanGraphS
   const declaredRings = parseRings(markdown);
   const planRows = parsePlan(markdown);
   const subRows = parseSubPlan(markdown);
+  const completionEntries = parseCompletionLog(markdown);
   const problems: string[] = [];
 
   const ringNameById = new Map<string, string>();
@@ -522,13 +744,41 @@ export function buildPlanState(markdown: string, titleOverride = ""): PlanGraphS
       dependents: dependentsMap.get(r.id) ?? [],
       state,
       ready: state === "unstarted" && validNeeds.every((n) => statusById.get(n) === "done"),
+      completedAt: null,
+      completionOrder: null,
+      completionMarkdown: null,
+      completionHtml: null,
       subnodes: [],
       subedges: [],
     };
   });
 
-  // Validate and attach intra-parent code-module sub-DAGs.
+  // Validate and attach optional `## Completion log` entries.
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const seenCompletion = new Set<string>();
+  for (const entry of completionEntries) {
+    const target = nodeMap.get(entry.id);
+    if (!target) {
+      problems.push(`COMPLETION LOG UNKNOWN ID: ${entry.id} does not match any item in ## Items by level`);
+      continue;
+    }
+    if (seenCompletion.has(entry.id)) {
+      problems.push(`COMPLETION LOG DUPLICATE ID: ${entry.id}`);
+      continue;
+    }
+    seenCompletion.add(entry.id);
+    if (entry.invalidTimestamp && entry.rawTimestamp !== null) {
+      problems.push(
+        `COMPLETION LOG INVALID TIMESTAMP: ${entry.id} has invalid timestamp "${entry.rawTimestamp}"`,
+      );
+    }
+    target.completedAt = entry.completedAt;
+    target.completionOrder = entry.order;
+    target.completionMarkdown = entry.markdown;
+    target.completionHtml = entry.markdown !== null ? renderCompletionMarkdown(entry.markdown) : null;
+  }
+
+  // Validate and attach intra-parent code-module sub-DAGs.
   const subByParent = new Map<string, SubPlanRow[]>();
   const seenSub = new Set<string>();
   for (const sub of subRows) {

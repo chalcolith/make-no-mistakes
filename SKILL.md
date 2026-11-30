@@ -175,6 +175,54 @@ Rules for `## Status`:
   worker begins or hands off a milestone, verification raises or clears issues,
   or active priorities shift.
 
+### 2.6 Completion Log (`## Completion log`)
+
+Include an optional top-level `## Completion log` section (typically at the end
+of `docs/plan_dag.md`) to record a concise verification summary for each
+completed macro item. The viewer renders each item's full title and status
+paragraph directly inside its **Completed** card (growing vertically with no
+ellipsizing) and sorts the **Completed** list in **reverse chronological order**
+(newest completed first), while also displaying the completion entry in the
+node's detail inspector:
+
+```markdown
+## Completion log
+
+### R0-01 — 2026-11-28T16:15Z
+
+Workspace skeleton, strict lint rules, and continuous verification checks
+landed cleanly (`18/18` tests passing, `98.2%` line coverage, `1x -> 8x`
+scaling `7.4x` work / `7.8x` memory). Resolved a subtle path-ordering mismatch
+between local and clean-checkout test runs.
+
+### R0-02 — 2026-11-29T09:40Z
+
+Core data model and framed binary codecs sealed (`64/64` tests passing,
+`97.6%` lines / `100%` functions, `1x -> 8x` scaling `7.9x` work / `8.1x`
+allocations). Caught and fixed an edge case where zero-length payloads triggered
+a spurious checksum mismatch on truncated frames.
+```
+
+Rules for `## Completion log`:
+- **Entry heading format:** Each entry starts with `### <Id>` or
+  `### <Id> — <ISO timestamp>` (UTC ISO 8601 such as `2026-11-30T00:47Z` or
+  `2026-11-30 00:47`; separators `—`, `–`, `--`, `-`, `|`, or
+  `(<timestamp>)` are all accepted). Every `<Id>` must match an item in
+  `## Items by level` and appear at most once.
+- **Heading-level rule:** Each entry ends at the next `### `, `## `, or `# `
+  line outside a fenced code block. Inside an entry, `####` through `######`
+  and general Markdown (paragraphs, emphasis, inline and fenced code blocks,
+  lists, blockquotes, links, tables, and horizontal rules) are supported and
+  rendered as sanitized HTML.
+- **Reverse-chronological sorting:** Completed items with valid timestamps sort
+  newest-first ahead of untimestamped items; ties and untimestamped items fall
+  back to reverse `## Completion log` order, then higher DAG level, then ID.
+- **Mandatory logging on completion:** Whenever marking a macro item `Done:`,
+  **append a `## Completion log` entry** with its UTC completion timestamp,
+  number of tests written and passing, coverage summary, separate-tree
+  `1x -> 8x` scaling factor (work and memory), and any notable issues
+  encountered and solved during implementation or verification.
+
 ---
 
 ## 3. Mandatory Dependency Audit (Initial Plan & Every Live Edit)
@@ -333,7 +381,7 @@ after completing the Section 3 dependency audit:
    lint/format/doc, correctness and completeness tests targeting near-perfect
    to perfect coverage, and separate-tree `1x -> 8x` scaling checks per
    Section 4) before transitioning to `Verified:`.
-4. **Update `docs/plan_dag.md` and `## Status` on every transition:**
+4. **Update `docs/plan_dag.md`, `## Status`, and `## Completion log` on every transition:**
    - Worker starts -> `Active [worker]:` (and mark root sub-nodes `Active`).
    - Worker finishes -> `Verifying [auditor]:` (mark completed leaf sub-nodes
      `Done:`, top integration sub-node `Verifying [auditor]:`).
@@ -341,7 +389,10 @@ after completing the Section 3 dependency audit:
      item and affected sub-nodes.
    - Auditor posts PASS -> flip to `Verified:` (no `@auditor` pill!).
    - Wave lands cleanly on `main` -> flip all wave items and sub-nodes to
-     `Done:`, update `Current wave:`, and commit/push the whole wave together.
+     `Done:`, append a timestamped `## Completion log` entry for every newly
+     completed macro item (recording tests written/passing, coverage,
+     `1x -> 8x` scaling factor, and issues encountered and solved), update
+     `Current wave:`, and commit/push the whole wave together.
    - On **every** change to what is currently being worked on, update the
      `## Status` narrative so the live **Status** box above **Live queue**
      always reflects current focus and recent progress.
@@ -391,7 +442,7 @@ curl -sf http://127.0.0.1:4317/api/state | node -e '
 
 HTTP endpoints:
 - `GET /` — Interactive browser UI (auto-updates live over SSE when `plan_dag.md` changes).
-- `GET /api/state` — Full JSON state (`title`, `statusMarkdown`, `statusHtml`, `summary`, `nodes`, `problems`, `machine`).
+- `GET /api/state` — Full JSON state (`title`, `statusMarkdown`, `statusHtml`, `summary`, `nodes` including per-item `completedAt`/`completionOrder`/`completionMarkdown`/`completionHtml`, `problems`, `machine`).
 - `GET /api/layout?mode=compound|compact` — Layout worker freshness/status.
 - `POST /api/layout` — Compute or fetch cached compound/compact Sugiyama layout.
 - `GET /api/events` — Server-Sent Events stream (`fs.watch` + 2s mtime fallback + 25s heartbeat).
