@@ -7,6 +7,7 @@ import {
   buildPlanState,
   parsePlan,
   parseRings,
+  parseStatusSection,
   parseSubPlan,
   parseTitle,
   parseTitleStatus,
@@ -121,11 +122,51 @@ describe("plan parsing helpers", () => {
 });
 
 describe("sample_plan_dag.md validation", () => {
+  it("extracts optional ## Status stopping at # or ## while ignoring hashes inside code fences", () => {
+    assert.equal(parseStatusSection("# Plan\n\n## Rings\n"), null);
+    assert.equal(parseStatusSection("# Plan\n\n## Status\n\n## Rings\n"), null);
+
+    const md = `# Plan
+
+## Status
+
+### Active Focus
+
+Working on \`core\`.
+
+\`\`\`bash
+# top-level hash inside code fence
+## second-level hash inside code fence
+echo ok
+\`\`\`
+
+- Bullet after fence
+
+## Rings
+| Ring | Title |
+|---|---|
+| R0 | Base |
+`;
+    const status = parseStatusSection(md);
+    assert.ok(status !== null);
+    assert.ok(status.includes("### Active Focus"));
+    assert.ok(status.includes("## second-level hash inside code fence"));
+    assert.ok(status.includes("- Bullet after fence"));
+    assert.equal(status.includes("## Rings"), false);
+
+    // Also terminates cleanly on a top-level `# ` heading.
+    const h1Stop = parseStatusSection("# Plan\n\n## Status\nHello\n# Next Doc\nIgnored\n");
+    assert.equal(h1Stop, "Hello");
+  });
+
   it("parses examples/sample_plan_dag.md with zero problems and exact counts", () => {
     const md = readFileSync(join(root, "examples/sample_plan_dag.md"), "utf8");
     const state = buildPlanState(md);
     assert.deepEqual(state.problems, []);
     assert.equal(state.title, "Atlas Embedded Storage Engine Plan DAG");
+    assert.ok(state.statusMarkdown && state.statusMarkdown.includes("### Wave 2 Snapshot"));
+    assert.ok(state.statusHtml && state.statusHtml.includes("<h3>Wave 2 Snapshot</h3>"));
+    assert.ok(state.statusHtml.includes("<blockquote>"));
     assert.equal(state.summary.wave, "Wave 2 (R1 Core Storage & Query Engine)");
     assert.deepEqual(state.summary.ringOrder, ["R0", "R1", "R2"]);
     assert.equal(state.nodes.length, 9);

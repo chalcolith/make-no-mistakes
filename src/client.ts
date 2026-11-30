@@ -30,6 +30,8 @@ interface GraphSummary {
 interface State {
   now: number;
   title: string;
+  statusMarkdown: string | null;
+  statusHtml: string | null;
   summary: GraphSummary;
   nodes: Node[];
   problems: string[];
@@ -199,8 +201,9 @@ stage.append(world);
 
 const side = el("aside");
 const detail = el("section", "detail");
+const statusBox = el("section", "status-panel");
 const queueBox = el("section", "log");
-side.append(detail, queueBox);
+side.append(detail, statusBox, queueBox);
 document.body.append(top, stage, side);
 
 let current: State | null = null;
@@ -980,6 +983,20 @@ function renderRingRibbon(s: State): void {
   }
 }
 
+let lastStatusHtml: string | null | undefined = undefined;
+function renderStatusBox(s: State): void {
+  const html = s.statusHtml ?? null;
+  if (html === lastStatusHtml) return;
+  lastStatusHtml = html;
+  if (!html) {
+    statusBox.replaceChildren();
+    return;
+  }
+  const card = el("div", "status-card");
+  card.innerHTML = html;
+  statusBox.replaceChildren(el("h2", "", "Status"), card);
+}
+
 function renderLiveQueue(s: State): void {
   queueBox.replaceChildren(el("h2", "", "Live queue"));
   const sections: [string, string, Node[]][] = [
@@ -1092,6 +1109,7 @@ function render(s: State): void {
   }
   if (s.machine.load) stat(machine, "load", s.machine.load);
 
+  renderStatusBox(s);
   renderLiveQueue(s);
   if (selectedSub) showSubDetail(selectedSub.parent, selectedSub.id);
   else if (selected) showDetail(selected);

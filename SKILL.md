@@ -144,6 +144,37 @@ Rules for `## Module sub-DAGs`:
 - Keep sub-DAG modules aligned with actual source modules as implementation
   evolves so the diagram reflects real architecture, not stale plans.
 
+### 2.5 Live Status Box (`## Status`)
+
+Include an optional `## Status` section in `docs/plan_dag.md` to summarize what
+is actively happening right now; the viewer renders it as sanitized HTML inside
+a dedicated **Status** box directly above **Live queue**:
+
+```markdown
+## Status
+
+### Active Focus — Wave 2
+
+- **Core model (`R0-02`):** Verified and queued to land.
+- **Journal (`R0-03`):** Under independent review for crash-recovery edge cases.
+- **Validator (`R0-04`):** Active implementation of schema invariant checks.
+
+> Next up once Wave 2 seals: `R1-01` core execution pipeline.
+```
+
+Rules for `## Status`:
+- **Heading-level rule:** `## Status` follows the tracking document's normal
+  heading structure. Never place `# ` or `## ` headings inside the status body
+  (any `# ` or `## ` line outside a fenced code block terminates the `## Status`
+  section). All lower headings (`###` through `######`) and general Markdown
+  (paragraphs, bold/italic/strikethrough, inline and fenced code blocks,
+  bulleted and numbered lists, blockquotes, links, tables, and horizontal rules)
+  are supported.
+- **Mandatory live updates:** **Update the `## Status` entry whenever what is
+  currently being worked on changes** — whenever a wave starts or seals, a
+  worker begins or hands off a milestone, verification raises or clears issues,
+  or active priorities shift.
+
 ---
 
 ## 3. Mandatory Dependency Audit (Initial Plan & Every Live Edit)
@@ -302,7 +333,7 @@ after completing the Section 3 dependency audit:
    lint/format/doc, correctness and completeness tests targeting near-perfect
    to perfect coverage, and separate-tree `1x -> 8x` scaling checks per
    Section 4) before transitioning to `Verified:`.
-4. **Update `docs/plan_dag.md` on every transition:**
+4. **Update `docs/plan_dag.md` and `## Status` on every transition:**
    - Worker starts -> `Active [worker]:` (and mark root sub-nodes `Active`).
    - Worker finishes -> `Verifying [auditor]:` (mark completed leaf sub-nodes
      `Done:`, top integration sub-node `Verifying [auditor]:`).
@@ -311,6 +342,9 @@ after completing the Section 3 dependency audit:
    - Auditor posts PASS -> flip to `Verified:` (no `@auditor` pill!).
    - Wave lands cleanly on `main` -> flip all wave items and sub-nodes to
      `Done:`, update `Current wave:`, and commit/push the whole wave together.
+   - On **every** change to what is currently being worked on, update the
+     `## Status` narrative so the live **Status** box above **Live queue**
+     always reflects current focus and recent progress.
 
 ---
 
@@ -357,7 +391,7 @@ curl -sf http://127.0.0.1:4317/api/state | node -e '
 
 HTTP endpoints:
 - `GET /` — Interactive browser UI (auto-updates live over SSE when `plan_dag.md` changes).
-- `GET /api/state` — Full JSON state (`title`, `summary`, `nodes`, `problems`, `machine`).
+- `GET /api/state` — Full JSON state (`title`, `statusMarkdown`, `statusHtml`, `summary`, `nodes`, `problems`, `machine`).
 - `GET /api/layout?mode=compound|compact` — Layout worker freshness/status.
 - `POST /api/layout` — Compute or fetch cached compound/compact Sugiyama layout.
 - `GET /api/events` — Server-Sent Events stream (`fs.watch` + 2s mtime fallback + 25s heartbeat).

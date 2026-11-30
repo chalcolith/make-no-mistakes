@@ -1,5 +1,7 @@
 // Pure parser, validator, and summarizer for two-level plan_dag.md files
-// (macro DAG + optional ring/phase table + nested code-module sub-DAGs).
+// (macro DAG + optional ring/phase table + optional ## Status + nested module sub-DAGs).
+
+import { renderStatusMarkdown } from "./markdown.ts";
 
 export type NodeState =
   | "unstarted"
@@ -103,6 +105,8 @@ export interface GraphSummary {
 
 export interface PlanGraphState {
   title: string;
+  statusMarkdown: string | null;
+  statusHtml: string | null;
   summary: GraphSummary;
   nodes: ViewNode[];
   problems: string[];
@@ -138,6 +142,68 @@ export function parseTitle(markdown: string): string {
 export function parseWaveHint(markdown: string): string {
   const m = /^Current wave:\s*(.+)$/m.exec(markdown);
   return m ? m[1].trim() : "";
+}
+
+// Extracts an optional top-level `## Status` section under the tracking
+// document's normal `## ` heading structure. Any `# ` or `## ` heading outside
+// a fenced code block terminates the section cleanly; `###` and deeper headings
+// plus general Markdown are preserved.
+export function parseStatusSection(markdown: string): string | null {
+  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
+  let fenceChar = "";
+  let fenceLen = 0;
+  let start = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (fenceChar !== "") {
+      const closeM = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+      if (closeM && closeM[1][0] === fenceChar && closeM[1].length >= fenceLen) {
+        fenceChar = "";
+        fenceLen = 0;
+      }
+      continue;
+    }
+    const openM = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (openM) {
+      fenceChar = openM[1][0];
+      fenceLen = openM[1].length;
+      continue;
+    }
+    if (/^##\s+Status\s*$/i.test(line)) {
+      start = i + 1;
+      break;
+    }
+  }
+  if (start < 0) return null;
+
+  fenceChar = "";
+  fenceLen = 0;
+  const body: string[] = [];
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i];
+    if (fenceChar !== "") {
+      body.push(line);
+      const closeM = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+      if (closeM && closeM[1][0] === fenceChar && closeM[1].length >= fenceLen) {
+        fenceChar = "";
+        fenceLen = 0;
+      }
+      continue;
+    }
+    const openM = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (openM) {
+      fenceChar = openM[1][0];
+      fenceLen = openM[1].length;
+      body.push(line);
+      continue;
+    }
+    if (/^#{1,2}(?:\s|$)/.test(line)) break;
+    body.push(line);
+  }
+
+  const trimmed = body.join("\n").trim();
+  return trimmed === "" ? null : trimmed;
 }
 
 export function parseTitleStatus(title: string): {
@@ -348,6 +414,8 @@ export function shapeProblems(nodes: { id: string; needs: string[] }[]): string[
 export function buildPlanState(markdown: string, titleOverride = ""): PlanGraphState {
   const title = titleOverride.trim() || parseTitle(markdown);
   const waveHint = parseWaveHint(markdown);
+  const statusMarkdown = parseStatusSection(markdown);
+  const statusHtml = statusMarkdown !== null ? renderStatusMarkdown(statusMarkdown) : null;
   const declaredRings = parseRings(markdown);
   const planRows = parsePlan(markdown);
   const subRows = parseSubPlan(markdown);
@@ -570,7 +638,7 @@ export function buildPlanState(markdown: string, titleOverride = ""): PlanGraphS
   }
 
   const summary = summarizeGraph(nodes, ringNameById, declaredOrder, waveHint);
-  return { title, summary, nodes, problems: [...new Set(problems)] };
+  return { title, statusMarkdown, statusHtml, summary, nodes, problems: [...new Set(problems)] };
 }
 
 export function summarizeGraph(

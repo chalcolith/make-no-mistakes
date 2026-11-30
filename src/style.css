@@ -321,7 +321,50 @@ aside {
 }
 section { padding: 12px 14px; overflow-y: auto; }
 .detail:empty { display: none; }
-.detail { flex: 0 1 56%; border-bottom: 1px solid var(--line); }
+.detail { flex: 0 1 48%; border-bottom: 1px solid var(--line); }
+.status-panel:empty { display: none; }
+.status-panel { flex: 0 1 auto; max-height: 42%; border-bottom: 1px solid var(--line); }
+.status-panel > h2, .log > h2 { margin: 0 0 8px; font-size: 14px; font-weight: 800; }
+.status-card {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 9px;
+  padding: 9px 11px; font-size: 12.5px; line-height: 1.48; color: var(--text);
+  overflow-wrap: anywhere;
+}
+.status-card > :first-child { margin-top: 0; }
+.status-card > :last-child { margin-bottom: 0; }
+.status-card h3 { font-size: 13px; font-weight: 800; margin: 10px 0 4px; color: var(--text); }
+.status-card h4 { font-size: 12.5px; font-weight: 700; margin: 8px 0 3px; color: var(--text); }
+.status-card h5, .status-card h6 { font-size: 12px; font-weight: 700; margin: 6px 0 3px; color: var(--dim); }
+.status-card p { margin: 0 0 7px; }
+.status-card ul, .status-card ol { margin: 0 0 7px; padding-left: 18px; }
+.status-card li { margin: 2px 0; }
+.status-card li > ul, .status-card li > ol { margin: 2px 0 2px; }
+.status-card code {
+  font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+  padding: 1px 4px;
+}
+.status-card pre {
+  margin: 6px 0; padding: 7px 9px; border-radius: 7px;
+  background: var(--panel); border: 1px solid var(--line);
+  overflow-x: auto; font-size: 11.5px; line-height: 1.4;
+}
+.status-card pre code { background: transparent; border: 0; padding: 0; font-weight: 500; }
+.status-card blockquote {
+  margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--lit-up);
+  color: var(--dim); background: var(--panel); border-radius: 0 6px 6px 0;
+}
+.status-card blockquote > :first-child { margin-top: 0; }
+.status-card blockquote > :last-child { margin-bottom: 0; }
+.status-card table {
+  width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11.5px;
+}
+.status-card th, .status-card td {
+  border: 1px solid var(--line); padding: 4px 6px; text-align: left;
+}
+.status-card th { background: var(--panel); font-weight: 700; }
+.status-card hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
+.status-card a { color: var(--lit-up); text-decoration: underline; }
 .log { flex: 1 1 0; }
 .detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
 .detail-head h2 { margin: 0; font: 800 17px ui-monospace, SFMono-Regular, Menlo, monospace; }

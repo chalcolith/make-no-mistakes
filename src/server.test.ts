@@ -101,6 +101,8 @@ describe("HTTP + SSE server integration", () => {
       assert.equal(stateRes.status, 200);
       const state = (await stateRes.json()) as {
         title: string;
+        statusMarkdown: string | null;
+        statusHtml: string | null;
         problems: string[];
         summary: { ringOrder: string[]; total: number; subdagParents: number; subnodeTotal: number };
         nodes: {
@@ -113,6 +115,8 @@ describe("HTTP + SSE server integration", () => {
         machine: { head: string | null };
       };
       assert.equal(state.title, "Atlas Embedded Storage Engine Plan DAG");
+      assert.ok(state.statusMarkdown && state.statusMarkdown.includes("### Wave 2 Snapshot"));
+      assert.ok(state.statusHtml && state.statusHtml.includes("<h3>Wave 2 Snapshot</h3>"));
       assert.deepEqual(state.problems, []);
       assert.equal(state.summary.total, 9);
       assert.equal(state.summary.subdagParents, 5);
@@ -205,6 +209,16 @@ describe("HTTP + SSE server integration", () => {
       }
       sseController.abort();
       assert.ok(buf.includes("data: change"), `expected SSE change event, got: ${buf}`);
+
+      // Removing ## Status cleanly returns null status fields in /api/state.
+      const withoutStatus = sampleMd.replace(/## Status[\s\S]*?(?=## Rings)/, "");
+      writeFileSync(planCopy, withoutStatus, "utf8");
+      const noStatusState = (await (await fetch(`${base}/api/state`)).json()) as {
+        statusMarkdown: string | null;
+        statusHtml: string | null;
+      };
+      assert.equal(noStatusState.statusMarkdown, null);
+      assert.equal(noStatusState.statusHtml, null);
     } finally {
       await app.close();
       rmSync(dir, { recursive: true, force: true });

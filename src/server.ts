@@ -199,6 +199,8 @@ export async function createAppServer(config: ServerConfig): Promise<AppInstance
     return {
       now: Date.now(),
       title: built.title,
+      statusMarkdown: built.statusMarkdown,
+      statusHtml: built.statusHtml,
       summary: built.summary,
       nodes: built.nodes,
       problems: built.problems,

@@ -5,6 +5,17 @@ architectural layers (`R0`–`R2`), viewed live by `zed-dev-dag`.
 
 Current wave: Wave 2 (R1 Core Storage & Query Engine)
 
+## Status
+
+### Wave 2 Snapshot
+
+- **Layer `R0` sealed (`3/3` done):** framing codecs and WAL crash recovery verified and merged.
+- **`R1-01` verified:** memtable & SSTable builder passed full coverage and `1x -> 8x` scaling checks; queued to land.
+- **`R1-02` under review:** `@auditor` verifying leveled compaction merge invariants.
+- **`R1-03` active:** `@worker-query` implementing the multi-source range merge iterator.
+
+> Next milestone once `R1-01`–`R1-03` seal: `R1-04` end-to-end embedded CLI & crash-recovery differential suite.
+
 ## Rings
 
 | Ring | Title |

@@ -17,6 +17,7 @@ This tool and methodology were created as the live engineering progress tracker 
   - **Audited Macro Milestone DAG (`## Items by level`):** Express milestones as a strictly acyclic, transitively reduced dependency graph with exact longest-path levels and disjoint file-ownership boundaries so parallel workers never collide.
   - **Nested Module Sub-DAGs (`## Module sub-DAGs`):** Decompose each macro milestone into its internal source-module dependency graph inside its parent box, evolving alongside the implementation to reflect real code architecture rather than static upfront guesses (switchable on the fly via `Sub-DAGs: On / Compact`).
 - **Real-Time Oversight as Implementation Unfolds:**
+  - **Live Status Box (`## Status`):** Renders an optional `## Status` Markdown section (supporting general Markdown and `###`–`######` sub-headings, safely converted to HTML) directly above **Live queue**, updated live as focus shifts.
   - **Live Execution State Tracking:** Watch in real time what agents are actively building (`Active [worker]`), what is currently under independent review (`Verifying [auditor]`), what has passed verification and is queued to land (`Verified`, with no stale owner pill), what is automatically unblocked next (`Ready`), what is committed (`Done`), and what is `Waiting`, `Deferred`, or `Blocked`.
   - **Live Reload & Dependency Cones:** Watches `plan_dag.md` via `fs.watch` plus a 2-second mtime fallback and SSE push. Hover or click any macro milestone or internal module to trace its full upstream prerequisites and downstream dependents, inspect owned files and statuses, filter by ring or state, or search across IDs, modules, owners, and paths.
 - **Built-in Structural Validation & Mandatory Dependency Auditing:**
@@ -78,6 +79,12 @@ See [`examples/sample_plan_dag.md`](examples/sample_plan_dag.md) (rendered in [`
 # My Project Plan DAG
 
 Current wave: Wave 2 (R1 Core Engine)
+
+## Status
+
+### Wave 2 Focus
+
+- `R1-01` **verified** and queued to land; `R1-02` actively in progress.
 
 ## Rings
 
