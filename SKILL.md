@@ -1,5 +1,5 @@
 ---
-name: zed-dev-dag
+name: make-no-mistakes
 description: >-
   Plan, schedule, audit, verify, and visualize complex multi-module software
   projects across three upfront planning levels (nested architectural layers /
@@ -21,7 +21,7 @@ that work progresses inside-out in verifiable, parallel waves with zero cyclic
 dependencies, zero file-ownership collisions, strict semantic dependency
 ordering, and a live visual progress map.
 
-Live viewer repository: `https://github.com/zedlanguage/zed-dev-dag`
+Live viewer repository: `https://github.com/zedlanguage/make-no-mistakes`
 
 ---
 
@@ -458,6 +458,8 @@ CLI options (all optional; env vars shown in parentheses):
 - `--host <addr>` (`HOST`): Bind address (default `127.0.0.1`).
 - `--title <text>` (`DAG_TITLE`): Header title override (defaults to the `# H1` heading of `plan_dag.md`).
 - `--cache <path>` (`DAG_CACHE`): Layout cache JSON file path (defaults to a per-plan file in the OS temp directory so target repos stay clean).
+
+When the server has started, show the localhost URL of the server, and then launch the URL in the default web browser.
 
 ### Validate live health and zero DAG problems
 
