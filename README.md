@@ -2,7 +2,7 @@
 
 Hierarchical task-structuring methodology, LLM agent skill, and live browser visualizer for complex multi-module software projects.
 
-## Example
+## Task Dependency DAG View
 
 <a href="examples/sample_plan_dag.png"><img src="examples/sample_plan_dag.png" width="100%" alt="Rendered example nested architectural layer DAG with module sub-DAGs" /></a>
 
