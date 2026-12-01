@@ -4,9 +4,9 @@ Hierarchical task-structuring methodology, LLM agent skill, and live browser vis
 
 ## Example
 
-[`examples/sample_plan_dag.md`](examples/sample_plan_dag.md) is a complete self-contained 3-layer sample plan (9 macro milestones and 16 internal module sub-nodes) rendered live by `npm start`:
-
 <a href="examples/sample_plan_dag.png"><img src="examples/sample_plan_dag.png" width="100%" alt="Rendered example nested architectural layer DAG with module sub-DAGs" /></a>
+
+This example was rendered by the MNM DAG viewer from the live status markdown file that your agent will update as it builds your system: [`examples/sample_plan_dag.md`](examples/sample_plan_dag.md).
 
 ## Architectural Discipline
 
