@@ -8,7 +8,7 @@ Hierarchical task-structuring methodology, LLM agent skill, and live browser vis
 
 <a href="examples/sample_plan_dag.png"><img src="examples/sample_plan_dag.png" width="100%" alt="Rendered example nested architectural layer DAG with module sub-DAGs" /></a>
 
-## Architectural methodology
+## Architectural Discipline
 
 `make-no-mistakes` organizes large engineering efforts upfront across **three planning levels** before implementation starts — strictly nested architectural layers/rings (`## Rings`), an audited goal-level milestone DAG (`## Items by level`), and fine-grained task/module sub-DAGs for **every** goal (`## Module sub-DAGs`, refined as code unfolds) — giving you real-time oversight as agents build, verify, and land each wave.
 
