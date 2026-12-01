@@ -2,6 +2,14 @@
 
 Hierarchical task-structuring methodology, LLM agent skill, and live browser visualizer for complex multi-module software projects.
 
+## Example
+
+[`examples/sample_plan_dag.md`](examples/sample_plan_dag.md) is a complete self-contained 3-layer sample plan (9 macro milestones and 16 internal module sub-nodes) rendered live by `npm start`:
+
+<a href="examples/sample_plan_dag.png"><img src="examples/sample_plan_dag.png" width="100%" alt="Rendered example nested architectural layer DAG with module sub-DAGs" /></a>
+
+## Architectural methodology
+
 `make-no-mistakes` organizes large engineering efforts upfront across **three planning levels** before implementation starts — strictly nested architectural layers/rings (`## Rings`), an audited goal-level milestone DAG (`## Items by level`), and fine-grained task/module sub-DAGs for **every** goal (`## Module sub-DAGs`, refined as code unfolds) — giving you real-time oversight as agents build, verify, and land each wave.
 
 This tool and methodology were created as the live engineering progress tracker for the development of the [Zed programming language](https://github.com/zedlanguage/zed), and are packaged here (`https://github.com/zedlanguage/make-no-mistakes`) as a standalone, project-agnostic viewer and reusable LLM skill.
@@ -148,14 +156,6 @@ Current wave: Wave 2 (R1 Core Engine)
 
 Workspace layout and CI checks sealed (`14/14` tests passing, `98.1%` lines, `1x -> 8x` scaling `7.6x`). Fixed non-deterministic path ordering in clean checkouts.
 ```
-
----
-
-## Example
-
-[`examples/sample_plan_dag.md`](examples/sample_plan_dag.md) is a complete self-contained 3-layer sample plan (9 macro milestones and 16 internal module sub-nodes) rendered live by `npm start`:
-
-<a href="examples/sample_plan_dag.png"><img src="examples/sample_plan_dag.png" width="100%" alt="Rendered example nested architectural layer DAG with module sub-DAGs" /></a>
 
 ---
 
