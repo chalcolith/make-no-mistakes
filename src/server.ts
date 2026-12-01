@@ -79,7 +79,7 @@ export function parseCliArgs(argv: string[], env: NodeJS.ProcessEnv = process.en
     ? resolve(cache)
     : join(
         tmpdir(),
-        `zed-dev-dag-cache-${createHash("sha256").update(planPath).digest("hex").slice(0, 12)}.json`,
+        `make-no-mistakes-cache-${createHash("sha256").update(planPath).digest("hex").slice(0, 12)}.json`,
       );
 
   return { planPath, repoDir, port, host, title, cachePath };

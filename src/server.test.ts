@@ -57,7 +57,7 @@ describe("parseCliArgs", () => {
 
 describe("HTTP + SSE server integration", () => {
   it("serves UI assets, /api/state, /api/layout (compound + compact), 404/405, and SSE live reload", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "zed-dev-dag-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "make-no-mistakes-test-"));
     const planCopy = join(dir, "plan_dag.md");
     const cacheFile = join(dir, "cache.json");
     const sampleMd = readFileSync(join(root, "examples/sample_plan_dag.md"), "utf8");

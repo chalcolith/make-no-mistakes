@@ -6,7 +6,7 @@ build/
 dist/
 *.log
 .dag-cache/
-dagview-layouts.json
+make-no-mistakes-layouts.json
 
 # OS and editor artifacts
 .DS_Store

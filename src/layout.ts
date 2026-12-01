@@ -43,7 +43,7 @@ export interface Layout {
   rowLimit?: number;
 }
 
-const METHOD = "zed-dev-dag sugiyama-compound v1";
+const METHOD = "make-no-mistakes sugiyama-compound v1";
 
 export function sortedGraph(g: Graph): Graph {
   const by = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

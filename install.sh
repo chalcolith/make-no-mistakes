@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SKILL_NAME="zed-dev-dag"
+SKILL_NAME="make-no-mistakes"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 WANT_CLAUDE=0
@@ -14,21 +14,21 @@ UNINSTALL=0
 
 usage() {
   cat <<'EOF'
-Install the zed-dev-dag skill and live DAG viewer into Claude Code, Codex, and Antigravity.
+Install the make-no-mistakes skill and live DAG viewer into Claude Code, Codex, and Antigravity.
 
 Usage:
   ./install.sh [options]
 
 Target selection (default: install into all three tools):
-  --claude        Target Claude Code (${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/zed-dev-dag)
-  --codex         Target Codex (${CODEX_HOME:-$HOME/.codex}/skills/zed-dev-dag)
-  --antigravity   Target Antigravity (${GEMINI_HOME:-$HOME/.gemini}/skills/zed-dev-dag)
+  --claude        Target Claude Code (${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/make-no-mistakes)
+  --codex         Target Codex (${CODEX_HOME:-$HOME/.codex}/skills/make-no-mistakes)
+  --antigravity   Target Antigravity (${GEMINI_HOME:-$HOME/.gemini}/skills/make-no-mistakes)
 
 Mode options:
   --copy          Copy files into each target directory instead of symlinking
   --force         Overwrite existing non-symlink files or directories
   --no-npm        Skip running `npm install` for the live viewer dependencies
-  --uninstall     Remove zed-dev-dag from the selected tool skill directories
+  --uninstall     Remove make-no-mistakes from the selected tool skill directories
   -h, --help      Show this help text
 EOF
 }

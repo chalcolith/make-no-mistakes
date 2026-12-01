@@ -33,11 +33,11 @@ describe("install.sh", () => {
   });
 
   it("installs into all three tools by default, honors selective flags, --copy, --force, and --uninstall", () => {
-    const home = mkdtempSync(join(tmpdir(), "zed-dev-dag-install-test-"));
+    const home = mkdtempSync(join(tmpdir(), "make-no-mistakes-install-test-"));
     try {
-      const claude = join(home, ".claude/skills/zed-dev-dag");
-      const codex = join(home, ".codex/skills/zed-dev-dag");
-      const antigravity = join(home, ".gemini/skills/zed-dev-dag");
+      const claude = join(home, ".claude/skills/make-no-mistakes");
+      const codex = join(home, ".codex/skills/make-no-mistakes");
+      const antigravity = join(home, ".gemini/skills/make-no-mistakes");
 
       // Default: symlink into all three tool skill directories.
       const outAll = runInstall(["--no-npm"], home);
@@ -89,9 +89,9 @@ describe("install.sh", () => {
         CODEX_HOME: join(customRoot, "codex"),
         GEMINI_HOME: join(customRoot, "gemini"),
       });
-      assert.equal(readlinkSync(join(customRoot, "claude/skills/zed-dev-dag")), root);
-      assert.equal(readlinkSync(join(customRoot, "codex/skills/zed-dev-dag")), root);
-      assert.equal(readlinkSync(join(customRoot, "gemini/skills/zed-dev-dag")), root);
+      assert.equal(readlinkSync(join(customRoot, "claude/skills/make-no-mistakes")), root);
+      assert.equal(readlinkSync(join(customRoot, "codex/skills/make-no-mistakes")), root);
+      assert.equal(readlinkSync(join(customRoot, "gemini/skills/make-no-mistakes")), root);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
