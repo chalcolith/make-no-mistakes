@@ -710,6 +710,27 @@ export function buildPlanState(markdown: string, titleOverride = ""): PlanGraphS
   const macroShape = shapeProblems(uniqueRows.map((r) => ({ id: r.id, needs: validNeedsOf(r) })));
   problems.push(...macroShape);
 
+  // Flag macro edges that skip one or more intermediate declared rings.
+  if (declaredOrder.length > 0) {
+    const ringIndex = new Map<string, number>();
+    for (let i = 0; i < declaredOrder.length; i++) ringIndex.set(declaredOrder[i], i);
+    for (const r of uniqueRows) {
+      const ringB = ringOf(r.id, declaredRings);
+      const idxB = ringIndex.get(ringB);
+      if (idxB === undefined) continue;
+      for (const need of validNeedsOf(r)) {
+        const ringA = ringOf(need, declaredRings);
+        const idxA = ringIndex.get(ringA);
+        if (idxA !== undefined && idxB > idxA + 1) {
+          const nextRing = declaredOrder[idxA + 1];
+          problems.push(
+            `RING-SKIPPING NEED: ${r.id} (${ringB}) needs ${need} (${ringA}), skipping intermediate ring(s); funnel ${need} into an upper-bound task in ${nextRing} and simplify transitive edges`,
+          );
+        }
+      }
+    }
+  }
+
   // Check exact longest-path level monotonicity and Done/Verified consistency.
   const hasMacroCycle = macroShape.some((p) => p.startsWith("CYCLE OF NEEDS:"));
   if (!hasMacroCycle) {

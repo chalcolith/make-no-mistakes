@@ -113,9 +113,15 @@ prefix (for example `R0`, `P1`, `M2`, or `CORE`).
 Rules for `## Items by level`:
 - **`Level`** is the exact longest-path depth from a root (`0` when `Needs` is
   `none`; otherwise `1 + max(level of each prerequisite)`).
-- **`Needs`** lists ONLY direct, irredundant prerequisites (the graph must be
-  its own **transitive reduction** — if `C` needs `B` and `B` needs `A`, do not
-  list `A` in `C`'s `Needs`).
+- **`Needs`** lists ONLY direct, irredundant, non-ring-skipping prerequisites:
+  - **No ring-skipping edges:** when `## Rings` defines ring ordering, never
+    draw a direct edge `A -> B` that skips one or more intermediate rings
+    (`ring_index(B) > ring_index(A) + 1`). Instead, funnel `A` into a natural
+    upper-bound (closing) task in the very next ring `ring(A) + 1`.
+  - **Iterative transitive reduction to fixpoint:** whenever an indirect path
+    `A -> ... -> B` (length `>= 2`) exists, remove the direct edge `A -> B`.
+    Repeat both rules until the edge set stabilizes, then recompute exact
+    longest-path `Level`s.
 - **`Id`** carries the ring prefix (`R0-01`, `R1-02a`, `P2-01`) and must be
   unique across the table.
 - **`Files`** declares the explicit directory/file ownership boundary for that
@@ -277,9 +283,16 @@ errors:
   every parent's `## Module sub-DAGs` graph.
 - **Exact longest-path `Level`:** every macro row satisfies
   `Level = 0` (when `Needs` is `none`) or `Level = 1 + max(Level(need))`.
-- **Strict transitive reduction:** zero redundant direct edges in either the
-  macro DAG or any module sub-DAG (if `C` needs `B` and `B` needs `A`, `C`
-  must not list `A`).
+- **No ring-skipping edges (Rule A):** when `## Rings` declares ring order,
+  zero macro edges `A -> B` may skip one or more intermediate rings
+  (`ring_index(B) > ring_index(A) + 1`). Funnel every such prerequisite `A`
+  into a natural upper-bound (closing) task in `ring(A) + 1`.
+- **Iterative transitive reduction to fixpoint (Rule B):** zero redundant direct
+  edges in either the macro DAG or any module sub-DAG (whenever any indirect
+  path `A -> ... -> B` of length `>= 2` exists, remove the direct edge
+  `A -> B`). Repeat Rules A and B across rounds until the edge set stabilizes
+  with zero ring-skipping edges and zero redundant direct edges, then recompute
+  exact longest-path `Level`s.
 - **Valid references and uniqueness:** unique ring IDs, unique macro IDs,
   unique `(Parent, Id)` pairs, every sub-DAG `Parent` exists in
   `## Items by level`, and every `Needs` target exists in its scope.
@@ -323,9 +336,14 @@ an essential upstream prerequisite:
   sibling validation module, and a public facade module depending on all
   internal subsystems it wires together.
 
-After fixing any missing semantic edge, recompute strict transitive reduction
-and longest-path `Level` for all downstream rows, then re-run the automated
-structural audit (Section 3.1) until `problems` is empty.
+After fixing any missing semantic edge, apply **two-rule iterative DAG
+simplification** until stabilized: (Rule A) funnel every ring-skipping edge
+`A -> B` (`ring_index(B) > ring_index(A) + 1`) into a natural upper-bound
+(closing) task in `ring(A) + 1`, and (Rule B) remove every direct edge
+`A -> B` implied by an indirect path `A -> ... -> B` (length `>= 2`). Repeat
+Rules A and B until no edges change, recompute exact longest-path `Level`s for
+all downstream rows, and re-run the automated structural audit (Section 3.1)
+until `problems` is empty.
 
 ---
 

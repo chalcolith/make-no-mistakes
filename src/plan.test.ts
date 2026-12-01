@@ -446,6 +446,53 @@ describe("DAG and sub-DAG validation rules", () => {
     assert.ok(s.problems.some((p) => p.includes("VERIFIED BEFORE NEED: R0-03 is Verified but R0-01 is active")));
   });
 
+  it("reports ring-skipping macro edges and validates funneled transitively reduced graphs cleanly", () => {
+    const skippingMd = `# Ring Skip Test
+## Rings
+| Ring | Title |
+| --- | --- |
+| R0 | Core |
+| R1 | Middle |
+| R2 | Outer |
+
+## Items by level
+| Lvl | Id | Title | Size | Hard? | Needs | Files |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | R0-01 | Done: Base | S | no | none | a.ts |
+| 1 | R0-audit | R0 audit | S | no | R0-01 | a.ts |
+| 1 | R1-01 | R1 core | S | no | R0-01 | b.ts |
+| 2 | R1-02 | R1 closing | S | no | R1-01 | b.ts |
+| 3 | R2-01 | R2 entry skipping R1 | S | no | R1-02, R0-audit | c.ts |
+`;
+    const bad = buildPlanState(skippingMd);
+    assert.ok(
+      bad.problems.some((p) =>
+        p.includes(
+          "RING-SKIPPING NEED: R2-01 (R2) needs R0-audit (R0), skipping intermediate ring(s); funnel R0-audit into an upper-bound task in R1 and simplify transitive edges",
+        ),
+      ),
+    );
+
+    // After funneling R0-audit -> R1-02 without removing R0-audit -> R2-01,
+    // both ring-skipping and redundant transitive edges are flagged.
+    const unsimplifiedMd = skippingMd.replace(
+      "| 2 | R1-02 | R1 closing | S | no | R1-01 | b.ts |",
+      "| 2 | R1-02 | R1 closing | S | no | R1-01, R0-audit | b.ts |",
+    );
+    const mid = buildPlanState(unsimplifiedMd);
+    assert.ok(mid.problems.some((p) => p.includes("RING-SKIPPING NEED: R2-01 (R2) needs R0-audit (R0)")));
+    assert.ok(mid.problems.some((p) => p.includes("REDUNDANT NEED: R2-01 needs R0-audit")));
+
+    // After iterative transitive reduction removes the implied direct edge R0-audit -> R2-01,
+    // the graph stabilizes with zero problems.
+    const simplifiedMd = unsimplifiedMd.replace(
+      "| 3 | R2-01 | R2 entry skipping R1 | S | no | R1-02, R0-audit | c.ts |",
+      "| 3 | R2-01 | R2 entry | S | no | R1-02 | c.ts |",
+    );
+    const clean = buildPlanState(simplifiedMd);
+    assert.deepEqual(clean.problems, []);
+  });
+
   it("reports sub-DAG unknown parent, duplicate ID, unknown need, self-loop, cycle, redundant edge, and parent consistency", () => {
     const md = `# SubDAG Checks
 ## Items by level
