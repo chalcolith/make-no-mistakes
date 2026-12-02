@@ -6,7 +6,8 @@ description: >-
   rings, goal-level milestones, and fine-grained task sub-DAGs for every goal)
   in docs/plan_dag.md before starting implementation, with V-model verification,
   near-perfect coverage, separate-tree O(n log n) scaling benchmarks,
-  wave-batched multi-agent execution, and a live interactive browser viewer.
+  wave-batched multi-agent execution, optional off-DAG multi-LLM cross-review
+  behind the sealed development frontier, and a live interactive browser viewer.
   Activate when designing a large software roadmap, decomposing work into
   acyclic parallel waves, auditing structural and semantic dependencies,
   establishing verification and scaling checks, tracking
@@ -411,12 +412,46 @@ artifacts and test harnesses).
   verification, been merged, and is **sealed** as `Done:`. Never start or build
   downstream layers on top of unverified or unmerged upstream code.
 
+### 4.5 Ask Whether to Run Off-DAG Multi-LLM Cross-Review Behind the Frontier
+
+**Mandatory prompt to the user (when setting up the plan or before launching the
+first implementation wave):** Ask the user whether they would like to run the
+[`cross-review`](https://github.com/lukehutch/skills/blob/main/cross-review.md)
+skill (`https://github.com/lukehutch/skills/blob/main/cross-review.md`)
+**off-DAG, behind the development frontier**, to double-check all work that has
+already been sealed.
+
+- **Why run multi-LLM cross-review:** Different LLM families have different
+  blind spots and reasoning strengths. Combining the synergies across
+  independent models exposes subtle soundness defects, missed edge cases,
+  specification drift, and algorithmic scaling regressions that the authoring
+  LLM overlooked — even after the authoring model's own verification passes.
+- **Strictly off-DAG (`N - 1` behind active development):** Never add
+  cross-review or external audit milestones as blocking nodes in
+  `## Items by level`. As soon as a ring or major wave passes verification and
+  seals as `Done:`, forward implementation advances immediately into the next
+  ring while multi-LLM cross-review audits the sealed snapshot concurrently
+  behind the frontier. Track active cross-review rounds and back-patch waves in
+  a separate non-DAG Markdown section (such as `## Pipelined Cross-Review (Off-DAG)`)
+  so reviews never stall forward tasks.
+- **Verify every finding before back-patching:** Never take external reviewer
+  advice at face value. Independently verify every claim against the actual
+  source code, specifications, tests, and benchmarks; back-patch all confirmed
+  defects cleanly on top of `main` (re-running full correctness tests, coverage,
+  and separate-tree `1x -> 8x` scaling benchmarks), and iterate cross-review
+  rounds until the reviewers converge with zero remaining confirmed issues.
+- **Skill URL:** Share `https://github.com/lukehutch/skills/blob/main/cross-review.md`
+  when asking the user so they can inspect or install the `cross-review` skill
+  if it is not already available in their environment.
+
 ---
 
 ## 5. Wave-Batched Multi-Agent Execution Discipline
 
 Run work in clean inside-out waves drawn strictly from **`Ready`** macro items
-after completing the Section 3 dependency audit:
+after completing the Section 3 dependency audit (and asking the user whether to
+enable off-DAG multi-LLM `cross-review` behind the sealed frontier per
+Section 4.5):
 
 1. **Strict disjoint ownership:** Assign each parallel worker exclusive
    directories/modules from the `Files` column. Keep `docs/plan_dag.md` owned

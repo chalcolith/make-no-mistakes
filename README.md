@@ -34,6 +34,9 @@ This tool and methodology were created as the live engineering progress tracker 
 - **V-Model Engineering, Near-Perfect Coverage, `O(n log n)` Scaling & Merge-and-Seal Rule:**
   - Guides projects with [V-model](https://en.wikipedia.org/wiki/V-model_(software_development)) rigor tailored to what is being architected — pairing each decomposition level with matching verification, requiring correctness and completeness tests targeting near-perfect to perfect coverage, and enforcing separate-tree `1x -> 8x` scaling benchmarks (`<= 9x`, or `<= 10.5x` only in extraneous cases) so each layer runs in `O(1)`, `O(n)`, or `O(n log n)` and composing layers preserves roughly `O(n log n)` end-to-end scaling.
   - Enforces a strict **Merge-and-Seal Rule**: code must pass both its full test suite and its separate-tree scaling benchmarks before it can be merged, and downstream DAG items may only depend on code that is already verified, merged, and sealed.
+- **Optional Off-DAG Multi-LLM Cross-Review Behind the Frontier:**
+  - Prompts the user upfront to decide whether to run the [`cross-review`](https://github.com/lukehutch/skills/blob/main/cross-review.md) skill (`https://github.com/lukehutch/skills/blob/main/cross-review.md`) **off-DAG**, pipelined behind the sealed development frontier (`N - 1` rings behind active implementation).
+  - Combines the synergies across different LLM families to double-check sealed work and spot subtle bugs or edge cases the authoring LLM missed, verifying every finding and back-patching confirmed fixes without ever placing blocking audit nodes on the forward DAG.
 - **Zero Build Step:** Runs directly on Node.js >= 22.6 using native TypeScript type stripping (`d3-dag` is the sole runtime dependency) and stores layout caches outside the target repository.
 
 ---
@@ -163,7 +166,7 @@ Workspace layout and CI checks sealed (`14/14` tests passing, `98.1%` lines, `1x
 
 This repository includes a self-contained [`SKILL.md`](SKILL.md) following the standard YAML-frontmatter agent skill format (`name: make-no-mistakes`).
 
-To install globally for Claude Code, Codex, and Antigravity, run `./install.sh` (see [Installation](#installation)). For a single repository, symlink or copy this directory into your workspace skills folder (for example `.agents/skills/make-no-mistakes/`). Any agent activating `make-no-mistakes` receives the complete nested architectural layers methodology, `plan_dag.md` schema (including `## Status` and `## Completion log`), mandatory structural and semantic dependency audit checklist, V-model verification and `O(n log n)` scaling discipline, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
+To install globally for Claude Code, Codex, and Antigravity, run `./install.sh` (see [Installation](#installation)). For a single repository, symlink or copy this directory into your workspace skills folder (for example `.agents/skills/make-no-mistakes/`). Any agent activating `make-no-mistakes` receives the complete nested architectural layers methodology, `plan_dag.md` schema (including `## Status` and `## Completion log`), mandatory structural and semantic dependency audit checklist, V-model verification and `O(n log n)` scaling discipline, optional off-DAG multi-LLM [`cross-review`](https://github.com/lukehutch/skills/blob/main/cross-review.md) workflow behind the sealed frontier, wave-batched multi-agent workflow, and live viewer commands without needing any prior project context.
 
 ---
 
