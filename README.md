@@ -36,7 +36,7 @@ This tool and methodology were created as the live engineering progress tracker 
   - Enforces a strict **Merge-and-Seal Rule**: code must pass both its full test suite and its separate-tree scaling benchmarks before it can be merged, and downstream DAG items may only depend on code that is already verified, merged, and sealed.
 - **Optional Off-DAG Multi-LLM Cross-Review Behind the Frontier:**
   - Prompts the user upfront to decide whether to run the [`cross-review`](https://github.com/lukehutch/skills/blob/main/cross-review.md) skill (`https://github.com/lukehutch/skills/blob/main/cross-review.md`) **off-DAG**, pipelined behind the sealed development frontier (`N - 1` rings behind active implementation).
-  - Combines the synergies across different LLM families to double-check sealed work and spot subtle bugs or edge cases the authoring LLM missed, verifying every finding and back-patching confirmed fixes without ever placing blocking audit nodes on the forward DAG.
+  - Batches reviews at cohesive architectural boundaries — a whole sealed ring, a group of related goals, or a complete code unit such as a crate or package (never one source file at a time) — combining the synergies across different LLM families to catch subtle bugs and cross-module defects the authoring LLM missed, while verifying every finding and back-patching confirmed fixes without ever blocking the forward DAG.
 - **Zero Build Step:** Runs directly on Node.js >= 22.6 using native TypeScript type stripping (`d3-dag` is the sole runtime dependency) and stores layout caches outside the target repository.
 
 ---

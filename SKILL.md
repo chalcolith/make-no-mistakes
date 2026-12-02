@@ -434,6 +434,12 @@ already been sealed.
   behind the frontier. Track active cross-review rounds and back-patch waves in
   a separate non-DAG Markdown section (such as `## Pipelined Cross-Review (Off-DAG)`)
   so reviews never stall forward tasks.
+- **Batch at meaningful architectural boundaries (never one file at a time):**
+  Group work into cohesive review batches — an entire sealed ring/layer, a
+  related group of goals, or a complete code unit (such as a crate, package, or
+  subsystem) — rather than reviewing one source file at a time. Reviewing whole
+  units or rings together lets reviewers trace cross-file invariants, module
+  interfaces, end-to-end tests, and scaling behavior holistically.
 - **Verify every finding before back-patching:** Never take external reviewer
   advice at face value. Independently verify every claim against the actual
   source code, specifications, tests, and benchmarks; back-patch all confirmed
